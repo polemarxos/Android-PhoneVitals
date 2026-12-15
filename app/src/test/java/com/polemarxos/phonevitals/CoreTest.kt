@@ -260,6 +260,16 @@ class CoreTest {
         assertNull(History.wearPct(listOf(0L to 5000), 5000))
     }
 
+    @Test fun scoreScale() {
+        // The reference phone (Xiaomi 17 Ultra) scores 1 000 per part
+        assertEquals(1000, BenchMath.cpuSingleScore(85_954.0))
+        assertEquals(1000, BenchMath.cpuMultiScore(411_156.0))
+        assertEquals(1000, BenchMath.gpuScore(331.0))
+        assertEquals(1000, BenchMath.ramScore(5.0))
+        assertEquals(1000, BenchMath.storageScore(1621.0, 2695.0))
+        assertEquals(500, BenchMath.cpuSingleScore(42_977.0))
+    }
+
     @Test fun percentile() {
         assertEquals(50, BenchMath.percentile(100, listOf(50, 150)))
         assertEquals(100, BenchMath.percentile(200, listOf(50, 150)))

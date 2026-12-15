@@ -73,7 +73,7 @@ fun BenchScreen(vm: AppViewModel) {
         val full = vm.fullResults
         if (full.isNotEmpty()) {
             val (id, r) = full.first()
-            val prev = full.getOrNull(1)?.second
+            val prev = full.drop(1).map { it.second }.firstOrNull { it.scale == r.scale }
             Section("Last result · ${dateTimeText(r.t)}", action = { IconButton(onClick = { vm.deleteBench(id) }, enabled = !running) { Icon(Icons.Filled.Delete, "Delete") } }) {
                 FullResultView(r, prev)
             }
@@ -91,8 +91,8 @@ fun BenchScreen(vm: AppViewModel) {
             Section("History") {
                 full.forEach { (_, r) ->
                     Row(Modifier.fillMaxWidth()) {
-                        Text(dateTimeText(r.t), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text("${r.total}", color = Green, fontWeight = FontWeight.SemiBold)
+                        Text(dateTimeText(r.t) + if (!r.current) "  (old scale)" else "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text("${r.total}", color = if (r.current) Green else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -119,6 +119,8 @@ private fun FullResultView(r: FullResult, prev: FullResult?) {
         return if (kotlin.math.abs(d) < 1) "" else String.format(Locale.US, "  (%+.0f%%)", d)
     }
     Text("${r.total} points", style = MaterialTheme.typography.headlineSmall, color = Green, fontWeight = FontWeight.SemiBold)
+    if (!r.current) Hint("Old scale (before 1.8.1): can't be compared with new results. Run the benchmark again.")
+    else Hint("Each part is 1 000 points on a Xiaomi 17 Ultra (5 000 in total).")
     if (prev != null) Hint("Previous run: ${prev.total}" + delta(r.total, prev.total))
     LabelRow("CPU one core", "${r.cpuSingle}" + delta(r.cpuSingle, prev?.cpuSingle))
     LabelRow("CPU all cores", "${r.cpuMulti}" + delta(r.cpuMulti, prev?.cpuMulti))
@@ -163,13 +165,13 @@ private fun ThrottleCharts(points: List<BenchMath.ThrottlePoint>, minutes: Int) 
 @Composable
 private fun ComparePhones(vm: AppViewModel) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val mine = vm.fullResults.firstOrNull()?.second
+    val mine = vm.fullResults.map { it.second }.firstOrNull { it.current }
     var adding by remember { mutableStateOf(false) }
     Section("Compare phones") {
         Hint("Scores are PhoneVitals' own, so they compare only with PhoneVitals on other phones. Share your code; paste codes from other phones.")
         val rows = buildList {
             if (mine != null) add(Triple(-1L, "This phone", mine))
-            vm.others.forEach { (id, o) -> add(Triple(id, o.model, o.result)) }
+            vm.others.filter { it.second.result.current }.forEach { (id, o) -> add(Triple(id, o.model, o.result)) }
         }.sortedByDescending { it.third.total }
         val max = rows.maxOfOrNull { it.third.total }?.toFloat() ?: 1f
         rows.forEach { (id, name, r) ->
@@ -183,6 +185,8 @@ private fun ComparePhones(vm: AppViewModel) {
                 Hint("CPU ${r.cpuSingle} / ${r.cpuMulti} · GPU ${r.gpu ?: "–"} · RAM ${r.ram} · storage ${r.storage}")
             }
         }
+        val old = vm.others.count { !it.second.result.current }
+        if (old > 0) Hint("$old code(s) from before 1.8.1 hidden: old scale. Ask for a new code.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = mine != null, onClick = {
                 val code = vm.shareCode(mine!!)
@@ -230,7 +234,7 @@ private fun OnlineRanking(vm: AppViewModel) {
         if (list.isNotEmpty()) {
             val pos = list.indexOfFirst { it.device == me }
             val mine = list.getOrNull(pos)
-            val myBest = vm.fullResults.map { it.second }.filter { !it.readCached }.maxOfOrNull { it.total }
+            val myBest = vm.fullResults.map { it.second }.filter { !it.readCached && it.current }.maxOfOrNull { it.total }
             if (mine != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigValue("#${pos + 1}", "of ${list.size} phones", Green, Modifier.weight(1f))

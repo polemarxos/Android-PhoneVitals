@@ -1,5 +1,10 @@
 # Changes
 
+## 1.8.1
+- Fixed: the online ranking (and Compare phones) showed Xiaomi's model number (e.g. "2512BPNDAG") instead of the phone's name. The app now reads the marketing name ("Xiaomi 17 Ultra"); System shows both.
+- New score scale: every part of the benchmark is 1 000 points on a Xiaomi 17 Ultra, so CPU, graphics, memory and storage weigh the same (before, the CPU scores were so large that the total was almost only the CPU). A Xiaomi 17 Ultra scores about 5 000 in total.
+- Results from before 1.8.1 are marked "old scale": they aren't compared with new ones, aren't sent online and aren't in the ranking. Run the benchmark again.
+
 ## 1.8.0
 - New: online benchmark ranking (Bench tab). After each benchmark the result is uploaded to the Agora server: phone maker, model, code name (e.g. "nezha"), Android version, app version and the scores, with a random id made for this install. No personal data, and the server keeps no IP address. Turn it off in Settings → About → Share benchmark results online.
 - The ranking lists every phone model by its median score (each phone counts once, with its best run), with CPU and GPU parts, and shows where your phone model stands.

@@ -104,14 +104,14 @@ class Screens {
                 (55 + 38 * (1 - kotlin.math.exp(-sec / 90.0))).toFloat())
         }
         vm.setPreviewBench(
-            listOf(FullResult(now - 3_600_000, 1890, 6420, 2650, 265.0, 2140, 21.4, 1830, 1650.0, 2010.0, 31.2f, 37.8f, readCached = false),
-                FullResult(now - 9 * 86_400_000L, 1870, 6380, 2610, 261.0, 2100, 21.0, 1800, 1600.0, 2000.0, 30.1f, 36.9f, readCached = false)),
+            listOf(FullResult(now - 3_600_000, 1012, 987, 1003, 332.0, 996, 4.98, 1004, 1640.0, 2693.0, 31.2f, 37.8f, readCached = false, scale = 2),
+                FullResult(now - 9 * 86_400_000L, 1001, 975, 990, 327.7, 980, 4.9, 985, 1610.0, 2640.0, 30.1f, 36.9f, readCached = false, scale = 2)),
             listOf(ThrottleResult(now - 7_200_000, 10, pts)),
         )
         val me = com.polemarxos.phonevitals.bench.Online.device
-        fun ph(d: String, m: String, sc: Int, u: Int) = com.polemarxos.phonevitals.bench.Online.Phone(d, "X", m, u * 3, u, sc, sc + 400, sc / 8, sc / 3, sc / 5, sc / 6, sc / 7)
-        vm.setPreviewOnline(listOf(ph("dada", "Galaxy S26 Ultra", 15200, 41), ph(me, "Xiaomi 17 Ultra", 14800, 12), ph("husky", "Pixel 10 Pro", 11900, 30), ph("ruby", "Redmi Note 14 Pro", 7400, 55)),
-            (1..20).map { com.polemarxos.phonevitals.bench.Online.Run(now - it * 3_600_000L, 13800 + it * 90, 1890, 6420, 2650, 2140, 1830, it == 3) })
+        fun ph(d: String, m: String, sc: Int, u: Int) = com.polemarxos.phonevitals.bench.Online.Phone(d, "X", m, u * 3, u, sc, sc + 120, sc / 5, sc / 5, sc / 5, sc / 5, sc / 5)
+        vm.setPreviewOnline(listOf(ph("dada", "Galaxy S26 Ultra", 5120, 41), ph(me, "Xiaomi 17 Ultra", 4990, 12), ph("husky", "Pixel 10 Pro", 3870, 30), ph("ruby", "Redmi Note 14 Pro", 2140, 55)),
+            (1..20).map { com.polemarxos.phonevitals.bench.Online.Run(now - it * 3_600_000L, 4700 + it * 30, 990, 980, 1000, 990, 1000, it == 3) })
     }
 
     private fun system(vm: AppViewModel) {
@@ -180,7 +180,7 @@ class Screens {
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
     @Test fun c4_compare() = shoot("build/layout/compare.png", 1.3f) {
         bench(it)
-        it.setPreviewOthers(listOf(OtherPhone("Samsung Galaxy S24", "15", FullResult(0, 1500, 5200, 2100, 210.0, 1800, 18.0, 1500, 1400.0, 1600.0, 30f, 36f))))
+        it.setPreviewOthers(listOf(OtherPhone("Samsung Galaxy S24", "15", FullResult(0, 880, 860, 790, 261.0, 830, 4.15, 760, 1300.0, 1980.0, 30f, 36f, scale = 2))))
     }
 
     /** The tall home-screen widget, 2 × 3 cells, over a photo-like background. */

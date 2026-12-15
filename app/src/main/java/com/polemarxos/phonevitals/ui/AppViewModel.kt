@@ -388,7 +388,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
           try {
             val done = prefs.benchUploaded.toMutableSet()
-            val todo = fullResults.map { it.second }.filter { !it.readCached && it.t.toString() !in done }.sortedBy { it.t }
+            val todo = fullResults.map { it.second }.filter { !it.readCached && it.current && it.t.toString() !in done }.sortedBy { it.t }
             var rank = 0
             for (r in todo) {
                 try {
@@ -593,7 +593,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A short text with this phone's latest result, to paste into PhoneVitals on another phone. */
     fun shareCode(r: FullResult): String {
         val o = org.json.JSONObject(r.toJson()).apply {
-            put("m", "${android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${android.os.Build.MODEL}")
+            put("m", com.polemarxos.phonevitals.bench.Online.model)
             put("a", android.os.Build.VERSION.RELEASE); put("t", r.t)
         }
         return "PV1:" + android.util.Base64.encodeToString(o.toString().toByteArray(), android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)

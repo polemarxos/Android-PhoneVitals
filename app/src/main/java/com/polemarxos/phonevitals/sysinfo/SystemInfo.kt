@@ -58,7 +58,8 @@ object SystemInfo {
             ?: prop("ro.miui.ui.version.name")?.let { "MIUI $it" }
             ?: prop("ro.build.version.oneui")?.let { "One UI $it" }
         return InfoSection("Device", listOfNotNull(
-            "Model" to "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
+            "Model" to com.polemarxos.phonevitals.bench.Online.model.let { m -> if (m == Build.MODEL) "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} $m" else m },
+            "Model number" to Build.MODEL,
             "Code name" to Build.DEVICE,
             "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             os?.let { "System" to it },

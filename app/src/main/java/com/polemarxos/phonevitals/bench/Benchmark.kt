@@ -19,13 +19,18 @@ data class FullResult(
     val storage: Int, val writeMBs: Double, val readMBs: Double, val startTemp: Float, val endTemp: Float,
     /** The read speed came from the just-written (cached) file; results before 1.4.0 are all like that. */
     val readCached: Boolean = true,
+    /** Score scale ([BenchMath.SCORE_VERSION]); results without one are scale 1. */
+    val scale: Int = 1,
 ) {
+    /** On today's scale: comparable with new results and fit for the online ranking. */
+    val current: Boolean get() = scale == BenchMath.SCORE_VERSION
+
     val total: Int get() = cpuSingle + cpuMulti + (gpu ?: 0) + ram + storage
 
     fun toJson(): String = JSONObject().apply {
         put("cpu1", cpuSingle); put("cpuN", cpuMulti); gpu?.let { put("gpu", it) }; gpuFps?.let { put("fps", it) }
         put("ram", ram); put("ramGbs", ramGbs); put("storage", storage); put("w", writeMBs); put("r", readMBs)
-        put("t0", startTemp.toDouble()); put("t1", endTemp.toDouble()); put("rc", readCached)
+        put("t0", startTemp.toDouble()); put("t1", endTemp.toDouble()); put("rc", readCached); put("sv", scale)
     }.toString()
 
     companion object {
@@ -33,7 +38,7 @@ data class FullResult(
             val o = JSONObject(s)
             FullResult(t, o.getInt("cpu1"), o.getInt("cpuN"), if (o.has("gpu")) o.getInt("gpu") else null, if (o.has("fps")) o.getDouble("fps") else null,
                 o.getInt("ram"), o.getDouble("ramGbs"), o.getInt("storage"), o.getDouble("w"), o.getDouble("r"),
-                o.getDouble("t0").toFloat(), o.getDouble("t1").toFloat(), o.optBoolean("rc", true))
+                o.getDouble("t0").toFloat(), o.getDouble("t1").toFloat(), o.optBoolean("rc", true), o.optInt("sv", 1))
         } catch (_: Exception) { null }
     }
 }
@@ -214,9 +219,9 @@ class Benchmark(private val ctx: Context, private val cancelled: () -> Boolean) 
         val (w, r, readCached) = storage(sub(4))
         onTick(1f)
         return FullResult(
-            System.currentTimeMillis(), BenchMath.cpuScore(single), BenchMath.cpuScore(multi),
+            System.currentTimeMillis(), BenchMath.cpuSingleScore(single), BenchMath.cpuMultiScore(multi),
             fps?.let { BenchMath.gpuScore(it) }, fps, BenchMath.ramScore(gbs), gbs, BenchMath.storageScore(w, r), w, r,
-            t0, sampler.read(withApp = false).tempC, readCached,
+            t0, sampler.read(withApp = false).tempC, readCached, BenchMath.SCORE_VERSION,
         )
     }
 
@@ -253,7 +258,7 @@ class Benchmark(private val ctx: Context, private val cancelled: () -> Boolean) 
                 lastCount = c; lastT = now
                 sec = ((now - start) / 1e9).toInt()
                 val s = sampler.read(withApp = false)
-                val p = ThrottlePoint(sec, BenchMath.cpuScore(rate), s.tempC, s.thermal, s.cpuTempC, s.gpuTempC)
+                val p = ThrottlePoint(sec, BenchMath.cpuMultiScore(rate), s.tempC, s.thermal, s.cpuTempC, s.gpuTempC)
                 points += p
                 onPoint(p, (sec.toFloat() / total).coerceAtMost(1f))
             }

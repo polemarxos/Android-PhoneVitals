@@ -30,7 +30,15 @@ object Online {
 
     /** Android's code name of this phone model (e.g. "nezha"), reduced to the characters the server accepts. */
     val device: String get() = Build.DEVICE.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(40).ifEmpty { "unknown" }
-    val model: String get() = Build.MODEL.take(60)
+    /**
+     * The name people know the phone by. Xiaomi (and others) report a model number as Build.MODEL (e.g. "2512BPNDAG")
+     * and keep the marketing name ("Xiaomi 17 Ultra") in a system property.
+     */
+    val model: String by lazy {
+        listOf("ro.product.marketname", "ro.product.vendor.marketname", "ro.product.odm.marketname", "ro.config.marketing_name")
+            .firstNotNullOfOrNull { com.polemarxos.phonevitals.sysinfo.SystemInfo.prop(it)?.trim()?.takeIf { v -> v.isNotEmpty() } }
+            ?.take(60) ?: Build.MODEL.take(60)
+    }
     val maker: String get() = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }.take(30)
 
     private fun http(method: String, url: String, body: String?): String {
@@ -56,7 +64,7 @@ object Online {
             put("id", installId(ctx)); put("maker", maker); put("model", model); put("device", device)
             put("android", Build.VERSION.RELEASE); put("v", Updater.currentVersion)
             put("cpu1", r.cpuSingle); put("cpuN", r.cpuMulti); put("gpu", r.gpu ?: JSONObject.NULL); put("ram", r.ram); put("storage", r.storage)
-            put("total", r.total)
+            put("total", r.total); put("sv", r.scale)
         }
         return JSONObject(http("POST", BASE, o.toString())).optInt("rank", 0)
     }

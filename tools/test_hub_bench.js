@@ -15,10 +15,10 @@ function req(method, p, body, ip) {
     r.on('error', rej); r.end(s);
   });
 }
-let fails = 0;
+let fails = 0, c2;
 function check(name, cond) { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; }
 const run = (id, device, model, cpu1, extra) => {
-  const r = Object.assign({ id, maker: 'Xiaomi', model, device, android: '16', v: '1.8.0', cpu1, cpuN: cpu1 * 3, gpu: 2000, ram: 2000, storage: 1500 }, extra || {});
+  const r = Object.assign({ id, maker: 'Xiaomi', model, device, android: '16', v: '1.8.1', sv: 2, cpu1, cpuN: cpu1 * 3, gpu: 2000, ram: 2000, storage: 1500 }, extra || {});
   if (r.total === undefined) r.total = r.cpu1 + r.cpuN + (r.gpu || 0) + r.ram + r.storage;
   return r;
 };
@@ -56,6 +56,10 @@ const run = (id, device, model, cpu1, extra) => {
   let last = 0;
   for (let i = 0; i < 6; i++) [last] = await req('POST', '/hub/bench', run('eeeeeeee-5555', 'x1', 'Test', 500), '5.5.5.' + i);
   check('rate limited after 5', last === 429);
+  // results on the old score scale are kept, but not ranked
+  [c] = await req('POST', '/hub/bench', run('ffffffff-6666', 'oldy', 'Old Scale Phone', 40000, { sv: 1 }), '6.6.6.6');
+  [c2, b] = await req('GET', '/hub/bench');
+  check('old scale not ranked', c === 200 && !b.phones.some(p => p.device === 'oldy') && b.runs === 11);
   // admin: through the internet (Caddy adds X-Forwarded-For) admin is refused; locally it needs the token
   [c] = await req('GET', '/hub/admin/bench', null, '9.9.9.9');
   check('admin refused from the internet', c === 403);
@@ -66,7 +70,7 @@ const run = (id, device, model, cpu1, extra) => {
     r.end(s);
   });
   [c, b] = await adm('GET', '/hub/admin/bench');
-  check('admin lists every result with ids', c === 200 && b.runs.length === 11 && b.runs[0].id && b.phones.length === 3);
+  check('admin lists every result with ids', c === 200 && b.runs.length === 12 && b.runs[0].id && b.phones.length === 3);
   const one = b.runs.find(x => x.id === 'cccccccc-3333');
   [c, b] = await adm('POST', '/hub/admin/bench/delete', { t: one.t, id: one.id });
   check('admin deletes one result', c === 200 && b.deleted === 1);
@@ -82,7 +86,7 @@ const run = (id, device, model, cpu1, extra) => {
   await new Promise(r => setTimeout(r, 6500));
   srv.kill(); await new Promise(r => setTimeout(r, 500));
   const db = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8'));
-  check('saved to db.json', Array.isArray(db.bench) && db.bench.length === 2);
+  check('saved to db.json', Array.isArray(db.bench) && db.bench.length === 3);
   check('no IP stored', !JSON.stringify(db.bench).includes('1.1.1.1'));
   console.log(fails ? fails + ' FAILED' : 'all passed');
   process.exit(fails ? 1 : 0);
