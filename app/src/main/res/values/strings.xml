@@ -1,5 +1,4 @@
 <resources>
     <string name="app_name">PhoneVitals</string>
-    <string name="widget_desc">Battery, CPU and GPU temperature, level and current</string>
-    <string name="widget_battery_label">Battery temperature</string>
+    <string name="widget_desc">Battery, CPU, GPU and camera temperature, power, RAM and storage. Choose what it shows, theme, colours and opacity; 1 × 1 to 4 × 3.</string>
 </resources>

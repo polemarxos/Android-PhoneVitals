@@ -183,23 +183,49 @@ class Screens {
         it.setPreviewOthers(listOf(OtherPhone("Samsung Galaxy S24", "15", FullResult(0, 880, 860, 790, 261.0, 830, 4.15, 760, 1300.0, 1980.0, 30f, 36f, scale = 2))))
     }
 
-    /** The tall home-screen widget, 2 × 3 cells, over a photo-like background. */
+    /** Every widget size and a few themes, over a photo-like background, in one picture. */
     @Test fun c5_widget() {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
-        val frame = android.widget.FrameLayout(ctx).apply { setBackgroundColor(0xFF6B7B5A.toInt()) }
-        val s = day(System.currentTimeMillis()).last().copy(tempC = 32.5f, level = 43, currentMa = -318, cpuTempC = 37.2f, gpuTempC = 36.1f, voltageMv = 3870)
-        val rv = android.widget.RemoteViews(ctx.packageName, R.layout.widget_tall)
-        com.polemarxos.phonevitals.monitor.Widget.fill(ctx, rv, s, true)
-        val v = rv.apply(ctx, frame)
         val d = ctx.resources.displayMetrics.density
-        frame.addView(v, android.widget.FrameLayout.LayoutParams((180 * d).toInt(), (270 * d).toInt()))
-        val spec = android.view.View.MeasureSpec.makeMeasureSpec((180 * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
-        val hs = android.view.View.MeasureSpec.makeMeasureSpec((270 * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
+        val s = day(System.currentTimeMillis()).last().copy(tempC = 32.5f, level = 43, currentMa = -318, cpuTempC = 37.2f, gpuTempC = 36.1f, voltageMv = 3870, plugged = true)
+        val vals = com.polemarxos.phonevitals.monitor.Widget.values(ctx, s, emptySet()).copy(camTemp = 33f, ramPct = 61, storagePct = 44)
+        val cell = 76
+        val shots = listOf(
+            com.polemarxos.phonevitals.core.WSize.S1 to 1, com.polemarxos.phonevitals.core.WSize.R2 to 3, com.polemarxos.phonevitals.core.WSize.R4 to 4,
+            com.polemarxos.phonevitals.core.WSize.G4 to 1, com.polemarxos.phonevitals.core.WSize.G6 to 6, com.polemarxos.phonevitals.core.WSize.G8 to 2,
+            com.polemarxos.phonevitals.core.WSize.G9 to 4, com.polemarxos.phonevitals.core.WSize.G12 to 5,
+        )
+        val cells = mapOf("S1" to (1 to 1), "R2" to (2 to 1), "R4" to (4 to 1), "G4" to (2 to 2), "G6" to (3 to 2), "G8" to (4 to 2), "G9" to (3 to 3), "G12" to (4 to 3))
+        val totalH = shots.sumOf { cells.getValue(it.first.name).second * cell + 12 } + 12
+        val frame = android.widget.FrameLayout(ctx).apply { setBackgroundColor(0xFF6B7B5A.toInt()) }
+        var y = 12
+        for ((size, theme) in shots) {
+            val (cw, ch) = cells.getValue(size.name)
+            val style = com.polemarxos.phonevitals.core.WThemes.byId(theme)!!.let { com.polemarxos.phonevitals.core.WStyle().withTheme(it) }
+            val rv = android.widget.RemoteViews(ctx.packageName, com.polemarxos.phonevitals.monitor.Widget.layoutOf(size))
+            com.polemarxos.phonevitals.monitor.Widget.fill(ctx, rv, size, style, vals, s.t)
+            val v = rv.apply(ctx, frame)
+            frame.addView(v, android.widget.FrameLayout.LayoutParams((cw * cell * d).toInt(), (ch * cell * d).toInt()).apply { topMargin = (y * d).toInt(); leftMargin = (12 * d).toInt() })
+            y += ch * cell + 12
+        }
+        val spec = android.view.View.MeasureSpec.makeMeasureSpec(((4 * cell + 24) * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
+        val hs = android.view.View.MeasureSpec.makeMeasureSpec((totalH * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
         frame.measure(spec, hs); frame.layout(0, 0, frame.measuredWidth, frame.measuredHeight)
         val bmp = android.graphics.Bitmap.createBitmap(frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888)
         frame.draw(android.graphics.Canvas(bmp))
         java.io.File("build/layout").mkdirs()
         java.io.FileOutputStream("build/layout/widget.png").use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The widget set-up screen. */
+    @Test fun c9_widget_setup() {
+        val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 61, null, 44, null)
+        compose.setContent {
+            androidx.compose.material3.MaterialTheme(colorScheme = AppColors) {
+                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(), vals, 42, false, {}) {}
+            }
+        }
+        compose.onRoot().captureRoboImage("build/layout/widget_setup.png")
     }
 
     /** The whole Bench page (ranking included) in one tall picture. */

@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Sizes from 1 x 1 to 4 x 3 cells; each size has its own layout (see Widget and tools/make_widget_layouts.py). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.polemarxos.phonevitals.ui.WidgetConfigActivity"
     android:description="@string/widget_desc"
-    android:initialLayout="@layout/widget"
+    android:initialLayout="@layout/widget_g4"
     android:minWidth="110dp"
-    android:minHeight="80dp"
-    android:previewLayout="@layout/widget_tall"
+    android:minHeight="110dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/widget_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

@@ -7,23 +7,32 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
 import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 import com.polemarxos.phonevitals.R
 import com.polemarxos.phonevitals.core.Sample
-import com.polemarxos.phonevitals.sysinfo.SystemInfo
+import com.polemarxos.phonevitals.core.WItem
+import com.polemarxos.phonevitals.core.WSize
+import com.polemarxos.phonevitals.core.WStyle
+import com.polemarxos.phonevitals.core.WValues
+import com.polemarxos.phonevitals.core.WidgetTiles
+import com.polemarxos.phonevitals.data.Prefs
+import com.polemarxos.phonevitals.data.WidgetPrefs
 import com.polemarxos.phonevitals.ui.MainActivity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Home-screen widget: battery, CPU and GPU temperature, level, current and power; when it is tall enough also RAM and
- * storage use with bars. The logger refreshes it; Android also asks every 30 minutes.
+ * Home-screen widget, from 1 × 1 to 4 × 3 cells: tiles with the values chosen for it (battery, CPU, GPU, camera,
+ * power, RAM, storage…), in its theme or own colours and opacity. Each widget has its own style (set up when it is
+ * added, or later with a long press → settings). The logger refreshes it; Android also asks every 30 minutes.
  */
 class Widget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -34,67 +43,102 @@ class Widget : AppWidgetProvider() {
         update(context, current(context), manager, intArrayOf(id))
     }
 
-    companion object {
-        private fun current(ctx: Context): Sample? = LoggerService.latest ?: try { Sampler(ctx).read(withApp = false) } catch (_: Exception) { null }
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val wp = WidgetPrefs(context)
+        ids.forEach { wp.remove(it) }
+    }
 
-        private fun color(t: Float, hot: Int): Int = when {
-            t >= hot -> 0xFFFF6B6B.toInt()
-            t >= hot - 4 -> 0xFFFFC94A.toInt()
-            else -> 0xFF22C55E.toInt()
+    companion object {
+        private val TILE = intArrayOf(R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5, R.id.t6, R.id.t7, R.id.t8, R.id.t9, R.id.t10, R.id.t11, R.id.t12)
+        private val TITLE = intArrayOf(R.id.t1_t, R.id.t2_t, R.id.t3_t, R.id.t4_t, R.id.t5_t, R.id.t6_t, R.id.t7_t, R.id.t8_t, R.id.t9_t, R.id.t10_t, R.id.t11_t, R.id.t12_t)
+        private val VALUE = intArrayOf(R.id.t1_v, R.id.t2_v, R.id.t3_v, R.id.t4_v, R.id.t5_v, R.id.t6_v, R.id.t7_v, R.id.t8_v, R.id.t9_v, R.id.t10_v, R.id.t11_v, R.id.t12_v)
+        private val BAR = intArrayOf(R.id.t1_b, R.id.t2_b, R.id.t3_b, R.id.t4_b, R.id.t5_b, R.id.t6_b, R.id.t7_b, R.id.t8_b, R.id.t9_b, R.id.t10_b, R.id.t11_b, R.id.t12_b)
+        private val ROW = intArrayOf(R.id.r1, R.id.r2, R.id.r3)
+
+        fun layoutOf(size: WSize): Int = when (size) {
+            WSize.S1 -> R.layout.widget_s1; WSize.R2 -> R.layout.widget_r2; WSize.R4 -> R.layout.widget_r4
+            WSize.G4 -> R.layout.widget_g4; WSize.G6 -> R.layout.widget_g6; WSize.G8 -> R.layout.widget_g8
+            WSize.G9 -> R.layout.widget_g9; WSize.G12 -> R.layout.widget_g12
         }
 
-        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, s: Sample?, tall: Boolean) {
-            val hot = com.polemarxos.phonevitals.data.Prefs(ctx).hotC
-            if (s != null) {
-                v.setTextViewText(R.id.w_temp, String.format(Locale.US, "%.1f°", s.tempC))
-                v.setTextColor(R.id.w_temp, color(s.tempC, hot))
-                val chips = listOfNotNull(
-                    s.cpuTempC?.let { String.format(Locale.US, "CPU %.0f°", it) },
-                    s.gpuTempC?.let { String.format(Locale.US, "GPU %.0f°", it) },
-                ).joinToString("   ")
-                v.setTextViewText(R.id.w_chips, chips.ifEmpty { if (tall) "CPU/GPU hidden by the phone" else "Battery temperature" })
-                if (tall) {
-                    v.setTextViewText(R.id.w_battery, String.format(Locale.US, "%d%%%s", s.level, if (s.plugged) "  ⚡ charging" else ""))
-                    v.setTextViewText(R.id.w_power, String.format(Locale.US, "%+d mA · %.1f W", s.currentMa, kotlin.math.abs(s.watts)))
-                } else {
-                    v.setTextViewText(R.id.w_battery, String.format(Locale.US, "%d%%  %+d mA%s", s.level, s.currentMa, if (s.plugged) "  ⚡" else ""))
-                }
-                v.setTextViewText(R.id.w_time, SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(s.t)))
+        private fun current(ctx: Context): Sample? = LoggerService.latest ?: try { Sampler(ctx).read(withApp = false) } catch (_: Exception) { null }
+
+        /** Reads what the widgets need (camera, RAM and storage only when a widget shows them). */
+        fun values(ctx: Context, s: Sample?, need: Set<WItem>): WValues {
+            val cam = if (WItem.CamTemp in need) try { Thermal.temps().camera } catch (_: Exception) { null } else null
+            val ram = if (WItem.Ram in need) try {
+                val mi = ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
+                if (mi.totalMem > 0) ((mi.totalMem - mi.availMem) * 100 / mi.totalMem).toInt() else null
+            } catch (_: Exception) { null } else null
+            val st = if (WItem.Storage in need) try {
+                val f = StatFs(Environment.getDataDirectory().path)
+                if (f.totalBytes > 0) ((f.totalBytes - f.availableBytes) * 100 / f.totalBytes).toInt() else null
+            } catch (_: Exception) { null } else null
+            return WValues(
+                batTemp = s?.tempC, batPct = s?.level, charging = s?.plugged == true, currentMa = s?.currentMa, watts = s?.watts,
+                voltageMv = s?.voltageMv, cpuTemp = s?.cpuTempC, gpuTemp = s?.gpuTempC, camTemp = cam, ramPct = ram, storagePct = st,
+            )
+        }
+
+        /** Fills one layout of [size] with the tiles of [style]. */
+        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, size: WSize, style: WStyle, vals: WValues, time: Long?) {
+            val st = style.resolved()
+            v.setImageViewResource(R.id.w_bg, if (st.rounded) R.drawable.widget_shape_round else R.drawable.widget_shape_square)
+            v.setInt(R.id.w_bg, "setColorFilter", st.bg or (0xFF shl 24))
+            v.setInt(R.id.w_bg, "setImageAlpha", st.alpha.coerceIn(0, 100) * 255 / 100)
+            val tiles = WidgetTiles.tiles(st.items, vals, Prefs(ctx).hotC, short = size.cols >= 3)
+                .ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }
+            val accent = ColorStateList.valueOf(st.accent)
+            for (i in 0 until size.slots) {
+                val t = tiles.getOrNull(i)
+                if (t == null) { v.setViewVisibility(TILE[i], View.GONE); continue }
+                v.setViewVisibility(TILE[i], View.VISIBLE)
+                v.setTextViewText(TITLE[i], t.title)
+                v.setTextColor(TITLE[i], st.dimText())
+                v.setTextViewText(VALUE[i], t.value)
+                v.setTextColor(VALUE[i], if (st.warn && t.warn == 2) WidgetTiles.HOT else if (st.warn && t.warn == 1) WidgetTiles.WARM else st.text)
+                if (st.bars && t.pct != null) {
+                    v.setViewVisibility(BAR[i], View.VISIBLE)
+                    v.setProgressBar(BAR[i], 100, t.pct.coerceIn(0, 100), false)
+                    if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(BAR[i], "setProgressTintList", accent)
+                } else v.setViewVisibility(BAR[i], View.GONE)
             }
-            if (tall) {
-                try {
-                    val mi = ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
-                    val used = mi.totalMem - mi.availMem
-                    val pct = if (mi.totalMem > 0) (used * 100 / mi.totalMem).toInt() else 0
-                    v.setTextViewText(R.id.w_ram, "RAM  ${SystemInfo.bytes(used)} / ${SystemInfo.bytes(mi.totalMem)}  ($pct%)")
-                    v.setProgressBar(R.id.w_ram_bar, 100, pct, false)
-                } catch (_: Exception) {}
-                try {
-                    val st = StatFs(Environment.getDataDirectory().path)
-                    val used = st.totalBytes - st.availableBytes
-                    val pct = if (st.totalBytes > 0) (used * 100 / st.totalBytes).toInt() else 0
-                    v.setTextViewText(R.id.w_storage, "Storage  ${SystemInfo.bytes(used)} / ${SystemInfo.bytes(st.totalBytes)}  ($pct%)")
-                    v.setProgressBar(R.id.w_storage_bar, 100, pct, false)
-                } catch (_: Exception) {}
+            for (r in 0 until size.rows) v.setViewVisibility(ROW[r], if (tiles.size > r * size.cols) View.VISIBLE else View.GONE)
+            if (size.header) {
+                v.setViewVisibility(R.id.w_head, if (st.header) View.VISIBLE else View.GONE)
+                v.setTextColor(R.id.w_title, st.text)
+                v.setInt(R.id.w_icon, "setColorFilter", st.accent)
+                v.setTextViewText(R.id.w_status, if (vals.charging) "⚡ Charging" else "")
+                v.setTextColor(R.id.w_status, st.accent)
+                v.setTextViewText(R.id.w_time, time?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) } ?: "")
+                v.setTextColor(R.id.w_time, st.dimText())
             }
             val open = PendingIntent.getActivity(ctx, 20, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.w_root, open)
         }
 
-        private fun views(ctx: Context, s: Sample?, manager: AppWidgetManager, id: Int): RemoteViews {
-            val small = RemoteViews(ctx.packageName, R.layout.widget).also { fill(ctx, it, s, false) }
-            val tall = RemoteViews(ctx.packageName, R.layout.widget_tall).also { fill(ctx, it, s, true) }
+        private fun views(ctx: Context, style: WStyle, vals: WValues, time: Long?, manager: AppWidgetManager, id: Int): RemoteViews {
+            fun rv(size: WSize) = RemoteViews(ctx.packageName, layoutOf(size)).also { fill(ctx, it, size, style, vals, time) }
             if (Build.VERSION.SDK_INT >= 31) {
-                // The launcher picks the layout that fits the widget's size.
-                return RemoteViews(mapOf(SizeF(100f, 60f) to small, SizeF(100f, 190f) to tall))
+                // The launcher picks the biggest layout that fits the widget's size, also while resizing.
+                return RemoteViews(WSize.entries.associate { SizeF(it.minWdp, it.minHdp) to rv(it) })
             }
-            val h = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-            return if (h >= 190) tall else small
+            val o = manager.getAppWidgetOptions(id)
+            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110)
+            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110)
+            return rv(WSize.fit(w.toFloat(), h.toFloat()))
         }
 
         fun update(ctx: Context, s: Sample?, manager: AppWidgetManager = AppWidgetManager.getInstance(ctx),
                    ids: IntArray = manager.getAppWidgetIds(ComponentName(ctx, Widget::class.java))) {
-            for (id in ids) manager.updateAppWidget(id, views(ctx, s, manager, id))
+            if (ids.isEmpty()) return
+            val wp = WidgetPrefs(ctx)
+            val styles = ids.associateWith { wp.get(it) }
+            val vals = values(ctx, s, styles.values.flatMap { it.items }.toSet())
+            for (id in ids) try { manager.updateAppWidget(id, views(ctx, styles.getValue(id), vals, s?.t, manager, id)) } catch (_: Exception) {}
         }
+
+        /** Redraws every widget at once (after its style changed). */
+        fun refresh(ctx: Context) = update(ctx, current(ctx))
     }
 }

@@ -95,6 +95,10 @@ fun SettingsScreen(vm: AppViewModel) {
             Choice(null, listOf(5, 10, 15, 30), p.appHeatMin, { "$it min" }) { v -> vm.update { appHeatMin = v } }
             Hint("Alerts are checked at each sample, so they come up to ${p.intervalMin} min late.")
         }
+        Section("Home-screen widget") {
+            Hint("Sizes from 1 × 1 to 4 × 3. Choose what each widget shows, its theme or colours and opacity when you add it, or later: long-press the widget → its settings (pencil).")
+            OutlinedButton(onClick = { ctx.startActivity(android.content.Intent(ctx, WidgetConfigActivity::class.java)) }) { Text("Style all widgets") }
+        }
         Section("Live overlay") {
             SwitchRow("Show over other apps", "Temperatures, power and more in a small box, also over games. Choose what it shows, where and its colours in the Overlay tab.", p.overlay) { vm.setOverlay(it) }
             if (!vm.perms.overlay) Hint("Needs “Display over other apps”; you'll be asked when you turn it on.")
