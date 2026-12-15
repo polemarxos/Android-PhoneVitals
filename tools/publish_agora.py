@@ -117,7 +117,8 @@ def main():
     apps_path = os.path.join(store, "apps.json")
     raw = open(apps_path, encoding="utf-8").read()
     apps = json.loads(raw)
-    if json.dumps(apps, indent=2, ensure_ascii=False) + "\n" != raw:
+    # Other apps publish here too: only a missing final newline is tolerated, any other difference stops.
+    if json.dumps(apps, indent=2, ensure_ascii=False) != raw.rstrip("\n"):
         sys.exit("apps.json is not in the expected format – not touching it")
     entry = next((x for x in apps if x.get("id") == ID), None)
     if entry is not None:
