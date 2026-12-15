@@ -41,9 +41,26 @@ object DayLog {
     /** Saves every finished charge from the detailed readings (kept forever, like the day summaries). */
     fun archiveCharges(db: Db) {
         val first = db.firstSampleTime() ?: return
-        val have = db.charges().mapTo(HashSet()) { it.first }
-        val all = db.samples(first, Long.MAX_VALUE)
-        for (c in History.chargeSessions(all)) if (!c.ongoing && c.start !in have) db.putCharge(c.start, chargeJson(c))
+        val saved = db.charges()
+        val have = saved.mapTo(HashSet()) { it.first }
+        // Only readings after the last saved charge (a day of overlap): never the whole log, which can be a year long.
+        val lastEnd = saved.mapNotNull { chargeFromJson(it.second)?.end }.maxOrNull()
+        val from = if (lastEnd != null) maxOf(first, lastEnd - 86_400_000L) else first
+        var t = from
+        val now = System.currentTimeMillis()
+        // In 7-day pieces, so memory stays small even on the first run after a long log.
+        var carry = emptyList<com.polemarxos.phonevitals.core.Sample>()
+        while (t <= now) {
+            val part = carry + db.samples(t, t + 7 * 86_400_000L)
+            val sessions = History.chargeSessions(part)
+            for (c in sessions) if (!c.ongoing && c.start !in have && c.end < t + 7 * 86_400_000L - History.CHARGE_JOIN_MS) {
+                db.putCharge(c.start, chargeJson(c)); have += c.start
+            }
+            // A charge running over the edge of the piece is finished in the next one.
+            val open = sessions.lastOrNull()?.takeIf { it.end >= t + 7 * 86_400_000L - History.CHARGE_JOIN_MS }
+            carry = if (open != null) part.filter { it.t >= open.start } else emptyList()
+            t += 7 * 86_400_000L
+        }
     }
 
     fun chargeJson(c: ChargeSession): String = JSONObject().apply {

@@ -53,6 +53,19 @@ class OverlayService : Service() {
             stopSelf(); return
         }
         running = true
+        try {
+            registerReceiver(screenReceiver, android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
+            })
+        } catch (_: Exception) {}
+    }
+
+    /** No readings while the screen is off: nobody sees the overlay then. */
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            handler.removeCallbacks(tick)
+            if (i.action == Intent.ACTION_SCREEN_ON && view != null) handler.post(tick)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -94,6 +107,11 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    // Keep at least part of the box on screen, so it can't be lost off the edge.
+                    val m = resources.displayMetrics
+                    lp.x = lp.x.coerceIn(0, maxOf(0, m.widthPixels - v.width / 2))
+                    lp.y = lp.y.coerceIn(0, maxOf(0, m.heightPixels - v.height))
+                    try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
                     if (abs(e.rawX - downX) > 4 || abs(e.rawY - downY) > 4) { prefs.overlayX = lp.x; prefs.overlayY = lp.y }
                     true
                 }
@@ -101,7 +119,7 @@ class OverlayService : Service() {
             }
         }
         try { wm.addView(tv, lp); view = tv } catch (_: Exception) { stopSelf(); return }
-        handler.post(tick)
+        if (getSystemService(android.os.PowerManager::class.java)?.isInteractive != false) handler.post(tick)
     }
 
     private val tick = object : Runnable {
@@ -130,6 +148,7 @@ class OverlayService : Service() {
     override fun onDestroy() {
         running = false
         handler.removeCallbacks(tick)
+        try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         view?.let { try { getSystemService(WindowManager::class.java)?.removeView(it) } catch (_: Exception) {} }
         view = null
         super.onDestroy()

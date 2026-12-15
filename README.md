@@ -22,7 +22,7 @@ Temperature and battery log for Android: what heats the phone, battery health an
 
 **Home-screen widget:** battery, CPU and GPU temperature, level, current and watts; when it is tall enough also RAM and storage use with bars. Long-press the home screen → Widgets → PhoneVitals, then resize it.
 
-**Live overlay** (on by default): a small box over other apps (also games) with battery, CPU, GPU and camera temperature, power and CPU clock. Drag it to move it; turn it off in Settings or with *Stop* in its notification.
+**Live overlay** (on by default): a small box over other apps (also games) with battery, CPU, GPU and camera temperature, power and CPU clock. Drag it to move it; it pauses while the screen is off. Turn it off in Settings or with *Stop* in its notification.
 
 **Alerts:** phone too hot (default 42 °C), charging too hot (40 °C), charge limit reached (for example 80%), and the phone staying hot while one app is open (above 40 °C for 10 minutes). All adjustable in Settings.
 
@@ -30,7 +30,7 @@ Temperature and battery log for Android: what heats the phone, battery health an
 
 ## How it saves battery
 
-The logger is a foreground service that sleeps between samples. A sample is a few system calls (well under a millisecond). Samples are kept in memory and written together every 10 minutes; while the screen is off and nothing changes, readings are skipped (one is kept every 15 minutes). Roughly 2 MB of storage per month and well under 1% battery per day. When Android puts the phone into deep sleep, a wake-up that Android allows takes a reading about every 16 minutes.
+The logger is a foreground service that sleeps between samples. A sample is a few system calls (well under a millisecond). Samples are kept in memory and written together every 10 minutes; while the screen is off and nothing changes, readings are skipped (one is kept every 15 minutes). With the screen off the notification, widget and overlay are not refreshed. Roughly 2 MB of storage per month and well under 1% battery per day. When Android puts the phone into deep sleep, a wake-up that Android allows takes a reading about every 16 minutes.
 
 On Xiaomi (HyperOS/MIUI) allow **Autostart** and set **Battery saver → No restrictions**, otherwise the system stops the logger. The Monitor tab walks you through it.
 

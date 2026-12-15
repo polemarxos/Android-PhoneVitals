@@ -287,8 +287,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val day = openDay ?: DayLog.dayStart(System.currentTimeMillis())
                     val (from, to) = if (all) 0L to Long.MAX_VALUE else day to DayLog.nextDay(day)
                     LoggerService.flush(db)
-                    val s = db.samples(from, to)
-                    if (s.isEmpty()) return@withContext null
+                    val first = db.firstSampleTime() ?: return@withContext null
+                    val start = maxOf(from, first)
+                    val end = minOf(to, System.currentTimeMillis() + 1)
+                    if (db.samples(start, minOf(end, start + 86_400_000L)).isEmpty() && !all) return@withContext null
                     val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(if (all) System.currentTimeMillis() else from))
                     val name = if (all) "PhoneVitals-all-$stamp.csv" else "PhoneVitals-$stamp.csv"
                     val v = ContentValues().apply {
@@ -300,7 +302,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val r = ctx.contentResolver
                     val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw RuntimeException("Android refused to create the file")
                     try {
-                        r.openOutputStream(uri)!!.bufferedWriter().use { Csv.write(s, it) }
+                        r.openOutputStream(uri)!!.bufferedWriter().use { w ->
+                            // In 7-day pieces, so a year of readings never has to fit in memory at once.
+                            val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                            w.append(Csv.HEADER).append('\n')
+                            var t = start
+                            while (t < end) {
+                                for (x in db.samples(t, minOf(end, t + 7 * 86_400_000L))) w.append(Csv.row(x, fmt)).append('\n')
+                                t += 7 * 86_400_000L
+                            }
+                        }
                         r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
                     } catch (e: Exception) {
                         r.delete(uri, null, null); throw e
@@ -416,7 +427,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------- Settings ----------------
-    private fun changed() { prefsTick++ }
+    private fun changed() { prefsTick++; capacityMah = null }
 
     fun setLogging(v: Boolean) {
         prefs.logging = v

@@ -52,7 +52,16 @@ class LoggerService : Service() {
      */
     private val screenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_ON) startFast() else stopFast()
+            if (i.action == Intent.ACTION_SCREEN_ON) {
+                // Show current values at once, then keep refreshing while the screen stays on.
+                scope.launch {
+                    val s = try { Sampler(this@LoggerService).read(withApp = false) } catch (_: Exception) { null } ?: return@launch
+                    latest = s
+                    Notifications.notify(this@LoggerService, Notifications.LOGGER_ID, notification(s))
+                    try { Widget.update(this@LoggerService, s); widgetAt = System.currentTimeMillis() } catch (_: Exception) {}
+                }
+                startFast()
+            } else stopFast()
         }
     }
 
@@ -132,8 +141,11 @@ class LoggerService : Service() {
                 }
                 for (k in alerts.check(s, prefs.alertConfig)) Notifications.alert(this, k, s, prefs)
                 if (prefs.alertAppHeat) appHeat.check(s, prefs.appHeatC.toFloat(), prefs.appHeatMin)?.let { Notifications.appHeat(this, it, s, prefs) }
-                Notifications.notify(this, Notifications.LOGGER_ID, notification(s))
-                try { Widget.update(this, s); widgetAt = System.currentTimeMillis() } catch (_: Exception) {}
+                // Nobody sees them with the screen off: refreshed when it turns on instead (see screenReceiver).
+                if (s.screenOn) {
+                    Notifications.notify(this, Notifications.LOGGER_ID, notification(s))
+                    try { Widget.update(this, s); widgetAt = System.currentTimeMillis() } catch (_: Exception) {}
+                }
             }
             if (now - lastFlush >= FLUSH_MS || synchronized(pending) { pending.size } >= 120) { flush(Db.get(this)); lastFlush = now }
             if (now - lastClean >= 6 * 3_600_000L) {
@@ -218,7 +230,7 @@ class LoggerService : Service() {
         const val FLUSH_MS = 10 * 60_000L
 
         @Volatile var running = false; private set
-        @Volatile var latest: Sample? = null; private set
+        @Volatile var latest: Sample? = null; internal set
         private val pending = ArrayList<Sample>()
         private var lastStored: Sample? = null
 

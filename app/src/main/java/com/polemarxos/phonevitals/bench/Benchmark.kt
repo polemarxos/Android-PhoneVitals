@@ -146,7 +146,13 @@ class Benchmark(private val ctx: Context, private val cancelled: () -> Boolean) 
      * the second value is true when there weren't enough of them and the cached test file was read instead.
      */
     fun storage(onTick: (Float) -> Unit): Triple<Double, Double, Boolean> {
-        val mb = 256
+        // Needs room for the 256 MB test file plus a margin; with less, a smaller file (less exact) is used.
+        val free = try { android.os.StatFs(ctx.cacheDir.path).availableBytes } catch (_: Exception) { 0L }
+        val mb = when {
+            free >= 600L shl 20 -> 256
+            free >= 200L shl 20 -> 64
+            else -> throw RuntimeException("not enough free storage for the storage test (needs 200 MB)")
+        }
         val f = File(ctx.cacheDir, "bench.tmp")
         val buf = ByteArray(1 shl 20) { (it * 31).toByte() }
         try {
@@ -165,13 +171,15 @@ class Benchmark(private val ctx: Context, private val cancelled: () -> Boolean) 
                 FileOutputStream(f).use { out -> for (i in 0 until mb) out.write(buf); out.fd.sync() }
             }
             val sources = if (cached) listOf(f) else apks
-            val bytesAll = if (cached) mb.toLong() shl 20 else total
+            val cap = 512L shl 20
+            val bytesAll = if (cached) mb.toLong() shl 20 else minOf(total, cap)
             var done = 0L
             start = System.nanoTime()
             for (src in sources) {
+                if (done >= bytesAll) break
                 FileInputStream(src).use { inp ->
                     var i = 0
-                    while (true) {
+                    while (done < bytesAll) {
                         val n = inp.read(buf); if (n <= 0) break
                         done += n
                         if (i++ % 16 == 0) { check(); onTick(0.5f + 0.5f * done / bytesAll) }

@@ -1,5 +1,14 @@
 # Changes
 
+## 1.7.1
+- The live overlay stops reading while the screen is off and continues when it turns on.
+- With the screen off, the notification and widget are no longer refreshed at every reading (nobody sees them); they update as soon as the screen turns on.
+- The overlay can no longer be dragged off the screen and lost.
+- Fixed: the Charging view read every stored reading each time it refreshed, which with a long log (up to a year) could run out of memory. It now only reads what's new since the last saved charge, in weekly pieces.
+- Fixed: exporting everything as CSV loaded the whole log into memory at once; it now writes it week by week.
+- Fixed: the storage test could read several GB when one installed game is very large (now 512 MB at most), and it failed when storage was nearly full (now uses a smaller file, or says it needs 200 MB free).
+- Fixed: Battery usage % didn't follow a design capacity typed in Settings until the app was restarted.
+
 ## 1.7.0
 - New: camera temperature. Many phones show their camera modules' sensors (cam_therm, camera-flash …) to apps; PhoneVitals finds them and shows the hottest in the live overlay, in System and in Diagnostics, and marks them as "camera" in System → Temperature sensors. Phones that don't show one simply leave it out.
 - The live overlay is now on by default. The set-up card asks for "Display over other apps" and the overlay starts as soon as it is allowed; turn it off in Settings or with Stop in its notification.
