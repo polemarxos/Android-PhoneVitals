@@ -51,11 +51,12 @@ object Thermal {
         return all.filter { it.zone.kind == kind && it.tempC != null && !it.suspect }.maxOfOrNull { it.tempC!! }
     }
 
-    data class Temps(val cpu: Float?, val gpu: Float?)
+    /** [camera] is the hottest camera-module sensor, if the phone has and shows one. */
+    data class Temps(val cpu: Float?, val gpu: Float?, val camera: Float? = null)
 
     /** Hottest real CPU sensor and hottest real GPU sensor, in °C. */
     fun temps(): Temps {
         val all = readAll()
-        return Temps(pick(all, Kind.Cpu, cpuOverride), pick(all, Kind.Gpu, gpuOverride))
+        return Temps(pick(all, Kind.Cpu, cpuOverride), pick(all, Kind.Gpu, gpuOverride), pick(all, Kind.Camera, ""))
     }
 }

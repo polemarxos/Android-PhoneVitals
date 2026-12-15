@@ -1,5 +1,9 @@
 # Changes
 
+## 1.7.0
+- New: camera temperature. Many phones show their camera modules' sensors (cam_therm, camera-flash …) to apps; PhoneVitals finds them and shows the hottest in the live overlay, in System and in Diagnostics, and marks them as "camera" in System → Temperature sensors. Phones that don't show one simply leave it out.
+- The live overlay is now on by default. The set-up card asks for "Display over other apps" and the overlay starts as soon as it is allowed; turn it off in Settings or with Stop in its notification.
+
 ## 1.6.0
 - The home-screen widget uses its full height: battery temperature, CPU and GPU temperature, battery %, current and watts, and RAM and storage use with bars. On a small widget it keeps the compact layout; the right one is chosen by the widget's size.
 

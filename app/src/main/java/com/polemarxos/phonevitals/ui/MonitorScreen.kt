@@ -115,7 +115,8 @@ private fun SetupCard(vm: AppViewModel) {
     val ps = vm.perms
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refreshPerms() }
     val xiaomi = Permissions.isXiaomi
-    val allDone = ps.usage && ps.notifications && ps.battery && (!xiaomi || vm.prefs.setupDismissed)
+    val wantsOverlay = vm.prefs.overlay
+    val allDone = ps.usage && ps.notifications && ps.battery && (!wantsOverlay || ps.overlay) && (!xiaomi || vm.prefs.setupDismissed)
     if (allDone) return
     Section("Set up") {
         Hint("A few one-time steps so logging keeps running and the app can see which app heats the phone.")
@@ -124,6 +125,7 @@ private fun SetupCard(vm: AppViewModel) {
         }
         Step("Usage access", "Shows which app was open when the phone got hot", ps.usage) { Permissions.openUsageAccess(ctx) }
         Step("Battery: no restrictions", "Otherwise the system stops the logger", ps.battery) { Permissions.openBatteryOptimization(ctx) }
+        if (wantsOverlay) Step("Display over other apps", "For the live overlay (temperatures over games); turn it off in Settings if you don't want it", ps.overlay) { Permissions.openOverlay(ctx) }
         if (xiaomi) {
             Step("Autostart (Xiaomi)", "Turn PhoneVitals on in the Autostart list", vm.prefs.setupDismissed) { Permissions.openAutostart(ctx) }
             Hint("Also in HyperOS: Settings → Apps → PhoneVitals → Battery saver → No restrictions.")

@@ -127,6 +127,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshPerms() {
         perms = PermState(Permissions.hasUsageAccess(ctx), Permissions.hasNotifications(ctx),
             Permissions.ignoresBatteryOptimizations(ctx), Permissions.canOverlay(ctx))
+        // The overlay is on by default: start it as soon as "Display over other apps" is allowed.
+        if (!previewOnly && prefs.overlay && perms.overlay && !OverlayService.running) OverlayService.start(ctx)
         loggerRunning = LoggerService.running; overlayRunning = OverlayService.running
     }
 

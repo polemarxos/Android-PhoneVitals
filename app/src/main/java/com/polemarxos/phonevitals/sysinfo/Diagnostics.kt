@@ -76,6 +76,7 @@ object Diagnostics {
             "Readable zones" to "${zones.size}",
             "CPU" to (temps.cpu?.let { "$it °C" } ?: "none") + if (p.cpuSensor.isNotEmpty()) " (${p.cpuSensor}, chosen)" else " (automatic)",
             "GPU" to (temps.gpu?.let { "$it °C" } ?: "none") + if (p.gpuSensor.isNotEmpty()) " (${p.gpuSensor}, chosen)" else " (automatic)",
+            "Camera" to (temps.camera?.let { "$it °C" } ?: "none") + " (hottest camera sensor)",
         ) + zones.map { r -> r.zone.type to ((r.tempC?.let { "$it °C" } ?: "–") + " · ${r.zone.kind.name.lowercase()}" + if (r.suspect) " · limit" else "") })
 
         val cores = Cpu.coreInfo()

@@ -97,6 +97,7 @@ object SystemInfo {
             "Vendor" to (g?.vendor ?: "–"),
             "OpenGL ES" to (g?.version ?: "–"),
             "Vulkan" to (vk ?: "No"),
+            "Camera temperature" to (Thermal.temps().camera?.let { String.format(Locale.US, "%.1f °C", it) } ?: "No camera sensor shown to apps"),
             "GPU temperature" to (Thermal.temps().gpu?.let { String.format(Locale.US, "%.1f °C", it) } ?: "Hidden by the system"),
         ))
     }

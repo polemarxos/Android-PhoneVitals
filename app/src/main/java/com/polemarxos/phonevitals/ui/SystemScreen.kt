@@ -110,12 +110,13 @@ private fun Sensors(vm: AppViewModel) {
         }
         Hint("CPU: " + (if (cpuSel.isEmpty()) "automatic (hottest real CPU sensor)" else cpuSel) +
             " · GPU: " + (if (gpuSel.isEmpty()) "automatic" else gpuSel) + ". Tap a sensor to use it instead.")
-        val shown = if (all) list else list.filter { it.zone.kind == ThermalRules.Kind.Cpu || it.zone.kind == ThermalRules.Kind.Gpu || it.zone.type == cpuSel || it.zone.type == gpuSel }
+        val shown = if (all) list else list.filter { it.zone.kind == ThermalRules.Kind.Cpu || it.zone.kind == ThermalRules.Kind.Gpu || it.zone.kind == ThermalRules.Kind.Camera || it.zone.type == cpuSel || it.zone.type == gpuSel }
         shown.forEach { r ->
             val tag = when {
                 r.zone.type == cpuSel -> "CPU ✓"; r.zone.type == gpuSel -> "GPU ✓"
                 r.suspect || r.zone.kind == ThermalRules.Kind.Ignored -> "limit"
                 r.zone.kind == ThermalRules.Kind.Cpu -> "CPU"; r.zone.kind == ThermalRules.Kind.Gpu -> "GPU"
+                r.zone.kind == ThermalRules.Kind.Camera -> "camera"
                 r.zone.kind == ThermalRules.Kind.Battery -> "battery"; else -> ""
             }
             Row(Modifier.fillMaxWidth().clickable { pick = r }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,7 +126,7 @@ private fun Sensors(vm: AppViewModel) {
                     color = if (r.suspect) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary)
             }
         }
-        TextButton(onClick = { all = !all }) { Text(if (all) "Show only CPU and GPU" else "Show all ${list.size} sensors") }
+        TextButton(onClick = { all = !all }) { Text(if (all) "Show only CPU, GPU and camera" else "Show all ${list.size} sensors") }
         if (cpuSel.isNotEmpty() || gpuSel.isNotEmpty()) TextButton(onClick = { vm.chooseSensor(false, ""); vm.chooseSensor(true, "") }) { Text("Back to automatic") }
         Hint("“limit” sensors are trip points or throttling limits (often a fixed 95 °C), not temperatures, and are never used automatically.")
     }

@@ -111,12 +111,14 @@ class OverlayService : Service() {
                 val s = sampler.read(withApp = false)
                 val load = Cpu.clockLoad()
                 val cpuT = s.cpuTempC
+                val cam = try { Thermal.temps().camera } catch (_: Exception) { null }
                 v.text = buildString {
                     append(String.format(Locale.US, "%.1f°C  %+d mA  %.1f W", s.tempC, s.currentMa, s.watts))
                     append('\n')
                     append("CPU ").append(load?.let { "$it%" } ?: "–")
                     if (cpuT != null) append(String.format(Locale.US, " %.0f°C", cpuT))
                     s.gpuTempC?.let { append(String.format(Locale.US, "  GPU %.0f°C", it)) }
+                    cam?.let { append('\n').append(String.format(Locale.US, "Camera %.0f°C", it)) }
                     if (s.thermal > 0) append("  ").append(Battery.thermalName(s.thermal))
                 }
                 v.setTextColor(when { s.tempC >= prefs.hotC -> 0xFFFF6B6B.toInt(); s.tempC >= prefs.hotC - 4 -> 0xFFFFC94A.toInt(); else -> Color.WHITE })

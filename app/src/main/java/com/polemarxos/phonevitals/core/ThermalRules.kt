@@ -6,7 +6,7 @@ package com.polemarxos.phonevitals.core
  * those must never be shown as a temperature.
  */
 object ThermalRules {
-    enum class Kind { Cpu, Gpu, Battery, Other, Ignored }
+    enum class Kind { Cpu, Gpu, Camera, Battery, Other, Ignored }
 
     private val ignoreWords = listOf(
         "limit", "lmh", "step", "trip", "ctrl", "cdev", "virt", "throttl", "mitig", "dummy", "fake", "max",
@@ -20,6 +20,8 @@ object ThermalRules {
         if (t.startsWith("cpu") || t.contains("cpuss") || t.contains("cpu-") || t.contains("cpu_") || t.startsWith("apc") ||
             t.contains("cluster") || t.contains("mtktscpu") || t == "big" || t == "mid" || t == "little" || t.startsWith("soc_therm")
         ) return Kind.Cpu
+        // Camera module sensors: cam_therm, camera-flash, rear_cam_therm, camera_sensor0, cam-tele …
+        if (t.startsWith("cam") || t.contains("_cam") || t.contains("-cam") || t.contains("camera")) return Kind.Camera
         if (t.contains("battery") || t == "bms" || t.startsWith("batt")) return Kind.Battery
         return Kind.Other
     }
