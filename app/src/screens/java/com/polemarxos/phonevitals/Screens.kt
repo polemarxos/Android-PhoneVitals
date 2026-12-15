@@ -188,7 +188,7 @@ class Screens {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         val d = ctx.resources.displayMetrics.density
         val s = day(System.currentTimeMillis()).last().copy(tempC = 32.5f, level = 43, currentMa = -318, cpuTempC = 37.2f, gpuTempC = 36.1f, voltageMv = 3870, plugged = true)
-        val vals = com.polemarxos.phonevitals.monitor.Widget.values(ctx, s, emptySet()).copy(camTemp = 33f, ramUsed = 7_400_000_000L, ramTotal = 11_600_000_000L, stUsed = 108_000_000_000L, stTotal = 490_000_000_000L)
+        val vals = com.polemarxos.phonevitals.monitor.Widget.values(ctx, s, emptySet()).copy(camTemp = 33f, ramUsed = 7_400_000_000L, ramTotal = 11_600_000_000L, stUsed = 108_000_000_000L, stTotal = 490_000_000_000L, minutesLeft = 95)
         val cell = 76
         val shots = listOf(
             com.polemarxos.phonevitals.core.WSize.S1 to 1, com.polemarxos.phonevitals.core.WSize.R2 to 3, com.polemarxos.phonevitals.core.WSize.R4 to 4,

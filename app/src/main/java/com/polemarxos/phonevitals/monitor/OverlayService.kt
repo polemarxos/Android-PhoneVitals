@@ -71,6 +71,11 @@ class OverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_TOGGLE) {
+            // From a widget tap: on if it was off, off if it was showing
+            if (view != null) { prefs.overlay = false; stopSelf(); return START_NOT_STICKY }
+            prefs.overlay = true
+        }
         if (intent?.action == ACTION_STOP) {
             prefs.overlay = false
             stopSelf()
@@ -230,6 +235,7 @@ class OverlayService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.polemarxos.phonevitals.OVERLAY_STOP"
+        const val ACTION_TOGGLE = "com.polemarxos.phonevitals.OVERLAY_TOGGLE"
         @Volatile var running = false; private set
         private var instance: OverlayService? = null
         /** PhoneVitals is on screen (main thread only). */

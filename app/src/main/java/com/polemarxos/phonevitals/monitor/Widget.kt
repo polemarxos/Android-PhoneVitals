@@ -43,6 +43,17 @@ class Widget : AppWidgetProvider() {
         update(context, current(context), manager, intArrayOf(id))
     }
 
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_REFRESH) {
+            // Tap action "Refresh": a fresh reading at once
+            val s = try { Sampler(context).read(withApp = false) } catch (_: Exception) { null }
+            rateAt = 0L
+            update(context, s ?: current(context))
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
     override fun onDeleted(context: Context, ids: IntArray) {
         val wp = WidgetPrefs(context)
         ids.forEach { wp.remove(it) }
@@ -54,6 +65,51 @@ class Widget : AppWidgetProvider() {
         private val VALUE = intArrayOf(R.id.t1_v, R.id.t2_v, R.id.t3_v, R.id.t4_v, R.id.t5_v, R.id.t6_v, R.id.t7_v, R.id.t8_v, R.id.t9_v, R.id.t10_v, R.id.t11_v, R.id.t12_v)
         private val BAR = intArrayOf(R.id.t1_b, R.id.t2_b, R.id.t3_b, R.id.t4_b, R.id.t5_b, R.id.t6_b, R.id.t7_b, R.id.t8_b, R.id.t9_b, R.id.t10_b, R.id.t11_b, R.id.t12_b)
         private val ROW = intArrayOf(R.id.r1, R.id.r2, R.id.r3)
+        private val ICON = intArrayOf(R.id.t1_i, R.id.t2_i, R.id.t3_i, R.id.t4_i, R.id.t5_i, R.id.t6_i, R.id.t7_i, R.id.t8_i, R.id.t9_i, R.id.t10_i, R.id.t11_i, R.id.t12_i)
+        const val ACTION_REFRESH = "com.polemarxos.phonevitals.WIDGET_REFRESH"
+
+        fun iconOf(title: String): Int = when {
+            title.startsWith("Battery") -> R.drawable.wi_temp
+            title.startsWith("Full in") || title.startsWith("Time") -> R.drawable.wi_clock
+            title.startsWith("Charge") -> R.drawable.wi_battery
+            title.startsWith("Power") -> R.drawable.wi_power
+            title.startsWith("Current") -> R.drawable.wi_current
+            title.startsWith("Voltage") -> R.drawable.wi_voltage
+            title.startsWith("CPU") -> R.drawable.wi_cpu
+            title.startsWith("GPU") -> R.drawable.wi_gpu
+            title.startsWith("Camera") -> R.drawable.wi_camera
+            title.startsWith("RAM") -> R.drawable.wi_ram
+            title.startsWith("Storage") -> R.drawable.wi_storage
+            else -> R.drawable.wi_clock
+        }
+
+        /** Recent drain in %/h, worked out from the log at most every 10 minutes. */
+        @Volatile private var rate: Float? = null
+        @Volatile private var rateAt = 0L
+
+        private fun drainRate(ctx: Context): Float? {
+            val now = System.currentTimeMillis()
+            if (now - rateAt < 10 * 60_000L) return rate
+            rateAt = now
+            rate = try {
+                val db = com.polemarxos.phonevitals.data.Db.get(ctx)
+                val s6 = db.samples(now - 6 * 3_600_000L, now + 1) + LoggerService.pendingSnapshot()
+                com.polemarxos.phonevitals.core.Analysis.drainPerHour(s6.sortedBy { it.t })
+                    ?: com.polemarxos.phonevitals.core.Analysis.drainPerHour((db.samples(now - 86_400_000L, now + 1) + LoggerService.pendingSnapshot()).sortedBy { it.t })
+            } catch (_: Exception) { null }
+            return rate
+        }
+
+        /** Minutes until full (Android's estimate) while charging, or until empty at the recent drain. */
+        private fun minutesLeft(ctx: Context, s: Sample?): Int? {
+            s ?: return null
+            if (s.plugged) {
+                val ms = try { ctx.getSystemService(android.os.BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L } catch (_: Exception) { -1L }
+                return if (ms > 0) (ms / 60_000L).toInt() else null
+            }
+            val h = com.polemarxos.phonevitals.core.Analysis.hoursLeft(s.level, drainRate(ctx)) ?: return null
+            return (h * 60).toInt().coerceAtMost(30 * 1440)
+        }
 
         fun layoutOf(size: WSize): Int = when (size) {
             WSize.S1 -> R.layout.widget_s1; WSize.R2 -> R.layout.widget_r2; WSize.R4 -> R.layout.widget_r4
@@ -75,23 +131,26 @@ class Widget : AppWidgetProvider() {
                 if (f.totalBytes > 0) (f.totalBytes - f.availableBytes) to f.totalBytes else null
             } catch (_: Exception) { null } else null
             return WValues(
+                minutesLeft = if (WItem.TimeLeft in need) minutesLeft(ctx, s) else null,
                 batTemp = s?.tempC, batPct = s?.level, charging = s?.plugged == true, currentMa = s?.currentMa, watts = s?.watts,
                 voltageMv = s?.voltageMv, cpuTemp = s?.cpuTempC, gpuTemp = s?.gpuTempC, camTemp = cam, ramUsed = ram?.first, ramTotal = ram?.second, stUsed = st?.first, stTotal = st?.second,
             )
         }
 
-        /** Fills one layout of [size] with the tiles of [style]. */
-        /** "7.4 GB" with the unit smaller than the number. */
+        /** "7.4 GB", "5 h 20 m": units and letters smaller than the numbers. */
         fun styled(value: String): CharSequence {
-            val (n, u) = WidgetTiles.split(value)
-            if (u.isEmpty()) return value
-            return android.text.SpannableString(n + u).apply {
-                setSpan(android.text.style.RelativeSizeSpan(WidgetTiles.UNIT_SCALE), n.length, n.length + u.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val runs = WidgetTiles.runs(value)
+            if (runs.none { it.second }) return value
+            val sb = android.text.SpannableStringBuilder()
+            for ((t, small) in runs) {
+                val start = sb.length; sb.append(t)
+                if (small) sb.setSpan(android.text.style.RelativeSizeSpan(WidgetTiles.UNIT_SCALE), start, sb.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
+            return sb
         }
 
         /** Fills one layout of [size], [wDp] × [hDp] dp on screen, with the tiles of [style]. */
-        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, size: WSize, style: WStyle, vals: WValues, time: Long?, wDp: Float, hDp: Float) {
+        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, size: WSize, style: WStyle, vals: WValues, time: Long?, wDp: Float, hDp: Float, id: Int = 0) {
             val st = style.resolved()
             v.setImageViewResource(R.id.w_bg, if (st.rounded) R.drawable.widget_shape_round else R.drawable.widget_shape_square)
             v.setInt(R.id.w_bg, "setColorFilter", st.bg or (0xFF shl 24))
@@ -102,7 +161,7 @@ class Widget : AppWidgetProvider() {
             val rowsUsed = (tiles.size + size.cols - 1) / size.cols
             val g = com.polemarxos.phonevitals.core.WGeometry.of(size, wDp, hDp, st.header, rowsUsed, st.bars && tiles.any { it.pct != null })
             val valueDp = WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax)
-            val titleDp = WidgetTiles.titleSize(tiles, g.tileW)
+            val titleDp = WidgetTiles.titleSize(tiles, g.tileW, st.icons)
             val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
             val accent = ColorStateList.valueOf(st.accent)
             for (i in 0 until size.slots) {
@@ -111,6 +170,11 @@ class Widget : AppWidgetProvider() {
                 v.setViewVisibility(TILE[i], View.VISIBLE)
                 v.setTextViewText(TITLE[i], t.title)
                 v.setTextViewTextSize(TITLE[i], dip, titleDp)
+                if (st.icons) {
+                    v.setViewVisibility(ICON[i], View.VISIBLE)
+                    v.setImageViewResource(ICON[i], iconOf(t.title))
+                    v.setInt(ICON[i], "setColorFilter", st.accent)
+                } else v.setViewVisibility(ICON[i], View.GONE)
                 v.setTextColor(TITLE[i], st.dimText())
                 v.setTextViewText(VALUE[i], styled(t.value))
                 v.setTextViewTextSize(VALUE[i], dip, valueDp)
@@ -131,21 +195,33 @@ class Widget : AppWidgetProvider() {
                 v.setTextViewText(R.id.w_time, time?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) } ?: "")
                 v.setTextColor(R.id.w_time, st.dimText())
             }
-            val open = PendingIntent.getActivity(ctx, 20, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            v.setOnClickPendingIntent(R.id.w_root, open)
+            v.setOnClickPendingIntent(R.id.w_root, tapIntent(ctx, st.tap, id))
         }
 
         private fun views(ctx: Context, style: WStyle, vals: WValues, time: Long?, manager: AppWidgetManager, id: Int): RemoteViews {
             val (w, h) = sizeDp(manager, id)
             // Text sizes are worked out for the widget's real size; a layout bigger than that gets its own minimum size
             fun rv(size: WSize) = RemoteViews(ctx.packageName, layoutOf(size)).also {
-                fill(ctx, it, size, style, vals, time, maxOf(w, size.minWdp), maxOf(h, size.minHdp))
+                fill(ctx, it, size, style, vals, time, maxOf(w, size.minWdp), maxOf(h, size.minHdp), id)
             }
             if (Build.VERSION.SDK_INT >= 31) {
                 // The launcher picks the biggest layout that fits the widget's size, also while resizing.
                 return RemoteViews(WSize.entries.associate { SizeF(it.minWdp, it.minHdp) to rv(it) })
             }
             return rv(WSize.fit(w, h))
+        }
+
+        /** What a tap on the widget does (chosen for each widget). */
+        private fun tapIntent(ctx: Context, tap: Int, id: Int): PendingIntent {
+            val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            return when (tap) {
+                WStyle.TAP_REFRESH -> PendingIntent.getBroadcast(ctx, 21, Intent(ctx, Widget::class.java).setAction(ACTION_REFRESH), flags)
+                // Android lets a widget tap start the overlay (a foreground service)
+                WStyle.TAP_OVERLAY -> PendingIntent.getForegroundService(ctx, 22, Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_TOGGLE), flags)
+                WStyle.TAP_SETTINGS -> PendingIntent.getActivity(ctx, 1000 + id, Intent(ctx, com.polemarxos.phonevitals.ui.WidgetConfigActivity::class.java)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).setData(android.net.Uri.parse("phonevitals://widget/$id")), flags)
+                else -> PendingIntent.getActivity(ctx, 20, Intent(ctx, MainActivity::class.java), flags)
+            }
         }
 
         /** The widget's size on screen in dp (portrait: the narrow width and the tall height). */

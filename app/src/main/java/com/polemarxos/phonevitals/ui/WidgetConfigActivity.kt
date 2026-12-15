@@ -80,7 +80,8 @@ class WidgetConfigActivity : ComponentActivity() {
         val vals = Widget.values(this, s, WItem.entries.toSet()).let {
             // Example values where the phone has none yet
             it.copy(batTemp = it.batTemp ?: 31.4f, batPct = it.batPct ?: 76, currentMa = it.currentMa ?: -420, watts = it.watts ?: -1.6f,
-                voltageMv = it.voltageMv ?: 3910, cpuTemp = it.cpuTemp ?: 38f, gpuTemp = it.gpuTemp ?: 36f, camTemp = it.camTemp ?: 33f)
+                voltageMv = it.voltageMv ?: 3910, cpuTemp = it.cpuTemp ?: 38f, gpuTemp = it.gpuTemp ?: 36f, camTemp = it.camTemp ?: 33f,
+                minutesLeft = it.minutesLeft ?: 320)
         }
         val hot = Prefs(this).hotC
         setContent {
@@ -163,7 +164,14 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
                 SwitchRow("Total in the title", "For example “RAM · 12 GB”, “Storage · 512 GB”", st.memTotal) { st = st.copy(memTotal = it) }
                 Hint("The bar always shows how full it is.")
             }
+            Section("Tap") {
+                Choice("A tap on the widget", listOf(WStyle.TAP_OPEN, WStyle.TAP_REFRESH, WStyle.TAP_OVERLAY, WStyle.TAP_SETTINGS), st.tap, {
+                    when (it) { WStyle.TAP_REFRESH -> "Refreshes it"; WStyle.TAP_OVERLAY -> "Turns the overlay on/off"; WStyle.TAP_SETTINGS -> "Opens these settings"; else -> "Opens PhoneVitals" }
+                }) { st = st.copy(tap = it) }
+                if (st.tap == WStyle.TAP_OVERLAY) Hint("Needs “Display over other apps” (allowed when the overlay was turned on once in the app).")
+            }
             Section("Details") {
+                SwitchRow("Icons", "A small icon before each title, in the accent colour", st.icons) { st = st.copy(icons = it) }
                 SwitchRow("Title row", "App name, charging and update time (2 × 2 and bigger)", st.header) { st = st.copy(header = it) }
                 SwitchRow("Bars", "Small bars under battery %, RAM and storage", st.bars) { st = st.copy(bars = it) }
                 SwitchRow("Warning colours", "Temperatures turn amber, then red, when hot", st.warn) { st = st.copy(warn = it) }
@@ -186,7 +194,7 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
     val g = com.polemarxos.phonevitals.core.WGeometry.of(size, w, h, st.header, rowsUsed, st.bars && tiles.any { it.pct != null })
     val d = androidx.compose.ui.platform.LocalDensity.current
     val valueSp = with(d) { WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax).dp.toSp() }
-    val titleSp = with(d) { WidgetTiles.titleSize(tiles, g.tileW).dp.toSp() }
+    val titleSp = with(d) { WidgetTiles.titleSize(tiles, g.tileW, st.icons).dp.toSp() }
     val text = Color(st.text); val dim = Color(st.dimText()); val accent = Color(st.accent)
     val pad = if (size == WSize.S1) 4.dp else 6.dp
     val tilePad = if (size.cols <= 2) 8.dp else 6.dp
@@ -202,13 +210,17 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                 row.forEach { t ->
                     Column(Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
                         .padding(start = tilePad, end = tilePad, top = 4.dp, bottom = 5.dp)) {
-                        Text(t.title, color = dim, fontSize = titleSp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                        val (num, unit) = WidgetTiles.split(t.value)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (st.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.title)), null,
+                                Modifier.padding(end = 4.dp).size(12.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
+                            Text(t.title, color = dim, fontSize = titleSp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        }
                         val c = when { st.warn && t.warn == 2 -> Color(WidgetTiles.HOT); st.warn && t.warn == 1 -> Color(WidgetTiles.WARM); else -> text }
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                             Text(androidx.compose.ui.text.buildAnnotatedString {
-                                append(num)
-                                if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = valueSp * WidgetTiles.UNIT_SCALE)); append(unit); pop() }
+                                for ((part, small) in WidgetTiles.runs(t.value)) {
+                                    if (small) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = valueSp * WidgetTiles.UNIT_SCALE)); append(part); pop() } else append(part)
+                                }
                             }, color = c, fontSize = valueSp, lineHeight = valueSp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
                         if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.padding(top = 2.dp).fillMaxWidth().height(3.dp),

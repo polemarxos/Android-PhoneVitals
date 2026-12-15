@@ -30,9 +30,12 @@ class WidgetModelTest {
         val free = WidgetTiles.tiles(listOf(WItem.Ram), m, 42, WStyle(mem = WStyle.MEM_FREE))
         assertEquals("RAM free" to "3.6 GB", free[0].title to free[0].value)
         assertEquals("640 MB", WidgetTiles.bytes(640L * 1024 * 1024, true))
-        assertEquals("7.4" to " GB", WidgetTiles.split("7.4 GB"))
-        assertEquals("24.6°" to "", WidgetTiles.split("24.6°"))
-        assertEquals("76" to "%⚡", WidgetTiles.split("76%⚡"))
+        assertEquals(listOf("7.4" to false, " GB" to true), WidgetTiles.runs("7.4 GB"))
+        assertEquals(listOf("24.6°" to false), WidgetTiles.runs("24.6°"))
+        assertEquals(listOf("5" to false, " h " to true, "20" to false, " m" to true), WidgetTiles.runs("5 h 20 m"))
+        assertEquals(listOf("40 m", "5 h 20 m", "3 h", "2 d 4 h"), listOf(40, 320, 180, 3120).map { WidgetTiles.duration(it) })
+        val tl = WidgetTiles.tiles(listOf(WItem.TimeLeft), WValues(minutesLeft = 95, charging = true), 42)
+        assertEquals("Full in" to "1 h 35 m", tl[0].title to tl[0].value)
         // One size for all values: the longest decides, and it fits the tile
         val tiles = listOf(com.polemarxos.phonevitals.core.WTile("Battery", "24.6°"), com.polemarxos.phonevitals.core.WTile("CPU", "27°"))
         val size = WidgetTiles.valueSize(tiles, 46f, 60f, 30f)
@@ -42,7 +45,7 @@ class WidgetModelTest {
     }
 
     @Test fun styleJsonRoundTripAndThemes() {
-        val s = WStyle(theme = 0, items = listOf(WItem.Storage, WItem.BatTemp), bg = 0xFF123456.toInt(), alpha = 40, rounded = false, header = false, bars = false)
+        val s = WStyle(theme = 0, items = listOf(WItem.Storage, WItem.BatTemp), bg = 0xFF123456.toInt(), alpha = 40, rounded = false, header = false, bars = false, mem = WStyle.MEM_FREE, memTotal = true, icons = false, tap = WStyle.TAP_OVERLAY)
         assertEquals(s, WStyle.fromJson(s.toJson()))
         assertEquals(WStyle(), WStyle.fromJson("not json"))
         val light = WStyle().withTheme(WThemes.byId(3)!!)

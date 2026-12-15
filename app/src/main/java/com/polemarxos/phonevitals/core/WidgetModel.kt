@@ -13,7 +13,8 @@ enum class WItem(val key: String, val label: String, val title: String) {
     CamTemp("cam", "Camera temp", "Camera"),
     Ram("ram", "RAM used", "RAM"),
     Storage("st", "Storage used", "Storage"),
-    Voltage("v", "Voltage", "Voltage");
+    Voltage("v", "Voltage", "Voltage"),
+    TimeLeft("tl", "Time left", "Time left");
 
     companion object {
         val DEFAULT = listOf(BatTemp, BatPct, CpuTemp, GpuTemp, Power, Current, Ram, Storage)
@@ -59,6 +60,10 @@ data class WStyle(
     val mem: Int = MEM_PCT,
     /** The phone's total RAM / storage in the tile title ("RAM · 12 GB"). */
     val memTotal: Boolean = false,
+    /** A small icon before each tile title. */
+    val icons: Boolean = true,
+    /** What a tap does: [TAP_OPEN], [TAP_REFRESH], [TAP_OVERLAY] or [TAP_SETTINGS]. */
+    val tap: Int = TAP_OPEN,
 ) {
     /** Colours actually used: the theme's, or the user's own with Custom. The opacity is always the user's. */
     fun resolved(): WStyle = WThemes.byId(theme)?.let { copy(bg = it.bg, text = it.text, accent = it.accent) } ?: this
@@ -74,13 +79,17 @@ data class WStyle(
     fun toJson(): String = listOf(
         "theme" to theme, "items" to items.joinToString(",") { it.key }, "bg" to bg, "text" to text, "accent" to accent,
         "alpha" to alpha, "rounded" to rounded, "header" to header, "warn" to warn, "bars" to bars,
-        "mem" to mem, "memTotal" to memTotal,
+        "mem" to mem, "memTotal" to memTotal, "icons" to icons, "tap" to tap,
     ).joinToString(";") { "${it.first}=${it.second}" }
 
     companion object {
         const val MEM_PCT = 0
         const val MEM_USED = 1
         const val MEM_FREE = 2
+        const val TAP_OPEN = 0
+        const val TAP_REFRESH = 1
+        const val TAP_OVERLAY = 2
+        const val TAP_SETTINGS = 3
 
         fun fromJson(s: String?): WStyle {
             if (s.isNullOrBlank() || '=' !in s) return WStyle()
@@ -95,6 +104,7 @@ data class WStyle(
                     bg = i("bg", d.bg), text = i("text", d.text), accent = i("accent", d.accent), alpha = i("alpha", d.alpha),
                     rounded = b("rounded", true), header = b("header", true), warn = b("warn", true), bars = b("bars", true),
                     mem = i("mem", MEM_PCT).coerceIn(0, 2), memTotal = b("memTotal", false),
+                    icons = b("icons", true), tap = i("tap", TAP_OPEN).coerceIn(0, 3),
                 )
             } catch (_: Exception) { WStyle() }
         }
@@ -107,6 +117,8 @@ data class WValues(
     val camTemp: Float? = null,
     /** RAM and storage in bytes (used, total). */
     val ramUsed: Long? = null, val ramTotal: Long? = null, val stUsed: Long? = null, val stTotal: Long? = null,
+    /** Minutes until empty (at the recent drain) or, while charging, until full. */
+    val minutesLeft: Int? = null,
 ) {
     val ramPct: Int? get() = pct(ramUsed, ramTotal)
     val storagePct: Int? get() = pct(stUsed, stTotal)
@@ -184,13 +196,28 @@ object WidgetTiles {
             WItem.CamTemp -> v.camTemp?.let { WTile(item.title, String.format(Locale.US, "%.0f°", it), warn = lvl(it, 45f, 50f)) }
             WItem.Ram -> mem(item.title, v.ramUsed, v.ramTotal, v.ramPct, st, binary = true)
             WItem.Storage -> mem(item.title, v.stUsed, v.stTotal, v.storagePct, st, binary = false)
+            WItem.TimeLeft -> v.minutesLeft?.let { WTile(if (v.charging) "Full in" else item.title, duration(it)) }
         }
     }
 
-    /** Splits "7.4 GB" into the number "7.4" and its unit " GB", drawn smaller. "°" stays full size. */
-    fun split(value: String): Pair<String, String> {
-        val i = value.indexOfFirst { !(it.isDigit() || it == '.' || it == '-' || it == '+' || it == '°') }
-        return if (i <= 0) value to "" else value.substring(0, i) to value.substring(i)
+    /** "40 m", "5 h 20 m", "2 d 4 h". */
+    fun duration(min: Int): String = when {
+        min < 60 -> "$min m"
+        min < 48 * 60 -> if (min % 60 == 0) "${min / 60} h" else "${min / 60} h ${min % 60} m"
+        else -> "${min / 1440} d ${(min % 1440) / 60} h"
+    }
+
+    /** Units and letters ("GB", "%", "h") are drawn smaller than the numbers. */
+    fun isSmall(c: Char) = !(c.isDigit() || c == '.' || c == ',' || c == '-' || c == '+' || c == '°')
+
+    /** "5 h 20 m" → runs of big ("5", "20") and small (" h ", " m") text. */
+    fun runs(value: String): List<Pair<String, Boolean>> {
+        val out = ArrayList<Pair<String, Boolean>>()
+        for (c in value) {
+            val sm = isSmall(c)
+            if (out.isNotEmpty() && out.last().second == sm) out[out.size - 1] = (out.last().first + c) to sm else out += c.toString() to sm
+        }
+        return out
     }
     const val UNIT_SCALE = 0.62f
 
@@ -202,7 +229,7 @@ object WidgetTiles {
         }
     }.toFloat()
 
-    private fun valueEms(v: String): Float { val (n, u) = split(v); return ems(n) + ems(u) * UNIT_SCALE }
+    private fun valueEms(v: String): Float = runs(v).sumOf { (t, sm) -> (ems(t) * if (sm) UNIT_SCALE else 1f).toDouble() }.toFloat()
 
     /**
      * One text size for every value of a widget (dp), the largest at which the longest one fits its tile, so nothing is
@@ -214,8 +241,12 @@ object WidgetTiles {
     }
 
     /** One size for every tile title (dp), at most 11. */
-    fun titleSize(tiles: List<WTile>, tileW: Float): Float =
-        minOf(11f, tiles.minOfOrNull { tileW / (ems(it.title) * 1.05f) } ?: 11f).coerceAtLeast(7.5f)
+    fun titleSize(tiles: List<WTile>, tileW: Float, icons: Boolean = false): Float {
+        val w = tileW - if (icons) ICON_ROOM else 0f
+        return minOf(11f, tiles.minOfOrNull { w / (ems(it.title) * 1.05f) } ?: 11f).coerceAtLeast(7.5f)
+    }
+    /** Room taken by a title's icon (12 dp + 4 dp gap). */
+    const val ICON_ROOM = 16f
 
     const val WARM = 0xFFF59E0B.toInt()
     const val HOT = 0xFFEF4444.toInt()
