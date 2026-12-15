@@ -53,7 +53,7 @@ class Prefs(context: Context) {
     var ovWarn: Boolean get() = b("ovWarn", true); set(v) = setB("ovWarn", v)
     /** Taps go through the overlay to the app below (it can't be dragged then). */
     var ovTouchThrough: Boolean get() = b("ovThrough", false); set(v) = setB("ovThrough", v)
-    /** Hide the overlay while PhoneVitals itself is open (except on its Overlay tab). */
+    /** Hide the overlay while PhoneVitals itself is open (the Overlay tab has a preview). */
     var ovHideInApp: Boolean get() = b("ovHideInApp", true); set(v) = setB("ovHideInApp", v)
 
     fun resetOverlayStyle() = sp.edit {

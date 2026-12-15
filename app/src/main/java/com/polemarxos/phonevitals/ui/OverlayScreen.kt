@@ -47,7 +47,7 @@ fun OverlayScreen(vm: AppViewModel) {
             if (!vm.perms.overlay) Hint("Needs “Display over other apps”; you'll be asked when you turn it on.")
             Text("Preview", style = MaterialTheme.typography.bodyMedium)
             OverlayPreview(vm)
-            if (p.overlay) Hint("The overlay stays visible on this tab, so you can see your changes on it straight away.")
+            if (p.overlay) Hint(if (p.ovHideInApp) "The overlay is hidden while PhoneVitals is open; the preview shows your changes. Leave the app to see it." else "Changes apply to the overlay at once.")
         }
         Section("What it shows") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,7 +67,7 @@ fun OverlayScreen(vm: AppViewModel) {
             }) { v -> vm.updateOverlay { ovPos = v } }
             Hint("You can also drag the overlay anywhere with your finger; it stays there.")
             SwitchRow("Taps go through", "Lock the overlay so taps reach the game or app below it (it can't be dragged then, and Android makes it slightly see-through)", p.ovTouchThrough) { v -> vm.updateOverlay { ovTouchThrough = v } }
-            SwitchRow("Hide while PhoneVitals is open", "So it doesn't cover the app's own title", p.ovHideInApp) { v -> vm.updateOverlay { ovHideInApp = v } }
+            SwitchRow("Hide while PhoneVitals is open", "On every tab, so it doesn't cover the app; it comes back when you leave", p.ovHideInApp) { v -> vm.updateOverlay { ovHideInApp = v } }
         }
         Section("Look") {
             Text("Text colour", style = MaterialTheme.typography.bodyMedium)

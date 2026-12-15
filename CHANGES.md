@@ -1,5 +1,8 @@
 # Changes
 
+## 1.9.1
+- *Hide while PhoneVitals is open* now hides the overlay on every tab, also on the Overlay tab (where it covered the settings); the preview there shows your changes.
+
 ## 1.9.0
 - New **Overlay** tab (next to Monitor): choose what the overlay shows (battery temperature, %, current, power, CPU load and temperature, GPU and camera temperature, RAM used, heat status, time), full or short labels, layout (a line per part, one line, each value on its own line), position (corners, top centre, or where you drag it), text colour, background colour and opacity, text size, font, refresh rate, warning colours, *taps go through* (taps reach the game below), and hide it while PhoneVitals is open. Live preview; changes apply to the overlay at once. Reset to defaults.
 - The overlay hides itself while PhoneVitals is open (it covered the title), except on the Overlay tab.

@@ -511,8 +511,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The overlay is hidden while PhoneVitals is open, except on the Overlay tab. */
-    fun syncOverlay() { OverlayService.setAppState(visible, tab == Tab.Overlay) }
+    /** The overlay is hidden while PhoneVitals is open (if chosen). */
+    fun syncOverlay() { OverlayService.setAppState(visible) }
 
     fun updateOverlay(block: Prefs.() -> Unit) { prefs.block(); changed(); OverlayService.restyle(); syncOverlay() }
 

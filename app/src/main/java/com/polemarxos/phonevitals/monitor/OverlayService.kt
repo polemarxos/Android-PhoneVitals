@@ -175,7 +175,7 @@ class OverlayService : Service() {
     }
 
     private fun applyHidden() {
-        val h = prefs.ovHideInApp && appVisible && !onOverlayTab
+        val h = prefs.ovHideInApp && appVisible
         hidden = h
         view?.visibility = if (h) android.view.View.GONE else android.view.View.VISIBLE
         handler.removeCallbacks(tick)
@@ -232,15 +232,14 @@ class OverlayService : Service() {
         const val ACTION_STOP = "com.polemarxos.phonevitals.OVERLAY_STOP"
         @Volatile var running = false; private set
         private var instance: OverlayService? = null
-        /** PhoneVitals is on screen / its Overlay tab is open (main thread only). */
+        /** PhoneVitals is on screen (main thread only). */
         private var appVisible = false
-        private var onOverlayTab = false
 
         /** Settings changed in the Overlay tab: apply them now. */
         fun restyle() { instance?.restyle() }
 
-        fun setAppState(visible: Boolean, overlayTab: Boolean) {
-            appVisible = visible; onOverlayTab = overlayTab
+        fun setAppState(visible: Boolean) {
+            appVisible = visible
             instance?.applyHidden()
         }
         fun start(ctx: Context) { try { ContextCompat.startForegroundService(ctx, Intent(ctx, OverlayService::class.java)) } catch (_: Exception) {} }
