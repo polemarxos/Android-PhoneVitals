@@ -64,6 +64,8 @@ data class WStyle(
     val icons: Boolean = true,
     /** What a tap does: [TAP_OPEN], [TAP_REFRESH], [TAP_OVERLAY] or [TAP_SETTINGS]. */
     val tap: Int = TAP_OPEN,
+    /** Number of tile columns; 0 = automatic (the arrangement where the values read biggest). */
+    val cols: Int = 0,
 ) {
     /** Colours actually used: the theme's, or the user's own with Custom. The opacity is always the user's. */
     fun resolved(): WStyle = WThemes.byId(theme)?.let { copy(bg = it.bg, text = it.text, accent = it.accent) } ?: this
@@ -79,7 +81,7 @@ data class WStyle(
     fun toJson(): String = listOf(
         "theme" to theme, "items" to items.joinToString(",") { it.key }, "bg" to bg, "text" to text, "accent" to accent,
         "alpha" to alpha, "rounded" to rounded, "header" to header, "warn" to warn, "bars" to bars,
-        "mem" to mem, "memTotal" to memTotal, "icons" to icons, "tap" to tap,
+        "mem" to mem, "memTotal" to memTotal, "icons" to icons, "tap" to tap, "cols" to cols,
     ).joinToString(";") { "${it.first}=${it.second}" }
 
     companion object {
@@ -104,7 +106,7 @@ data class WStyle(
                     bg = i("bg", d.bg), text = i("text", d.text), accent = i("accent", d.accent), alpha = i("alpha", d.alpha),
                     rounded = b("rounded", true), header = b("header", true), warn = b("warn", true), bars = b("bars", true),
                     mem = i("mem", MEM_PCT).coerceIn(0, 2), memTotal = b("memTotal", false),
-                    icons = b("icons", true), tap = i("tap", TAP_OPEN).coerceIn(0, 3),
+                    icons = b("icons", true), tap = i("tap", TAP_OPEN).coerceIn(0, 3), cols = i("cols", 0).coerceIn(0, 4),
                 )
             } catch (_: Exception) { WStyle() }
         }
@@ -302,6 +304,7 @@ object WLayout {
             val bars = style.bars && shown.any { it.pct != null }
             var best: WGrid? = null
             for (cols in 1..MAX) for (rows in 1..MAX) {
+                if (style.cols in 1..MAX && cols != minOf(style.cols, n)) continue // the user's choice of columns
                 if (cols * rows < n || (rows - 1) * cols >= n) continue // no empty rows
                 val g = WGeometry.of(cols, rows, wDp, hDp, headerFits, bars)
                 val (t, icons, titleDp) = WidgetTiles.fitTitles(shown, g.tileW, style.icons)

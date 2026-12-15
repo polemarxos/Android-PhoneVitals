@@ -123,8 +123,10 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF3B4A5C)).padding(16.dp), contentAlignment = Alignment.Center) {
                     WidgetPreview(st, vals, hot, size, if (size == realSize) real else null)
                 }
-                Choice("Size", WSize.entries, size, { if (it == realSize) "${it.label} (this widget)" else it.label }) { size = it }
-                Hint("The widget arranges your values by itself to show all of them as big as possible. Resize it on the home screen with a long press → drag its edges.")
+                Choice("Columns", listOf(0, 1, 2, 3, 4), st.cols, { if (it == 0) "Auto" else "$it" }) { st = st.copy(cols = it) }
+                Hint(if (st.cols == 0) "Auto arranges your values so all of them show as big as possible." else "The widget uses ${st.cols} column${if (st.cols == 1) "" else "s"}, and as many rows as it needs.")
+                Choice("Preview at size", WSize.entries, size, { if (it == realSize) "${it.label} (this widget)" else it.label }) { size = it }
+                Hint("This only changes the preview. Android doesn't let apps resize a widget: to change its size, long-press it on the home screen and drag its edges. It then rearranges itself.")
             }
             Section("Theme") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

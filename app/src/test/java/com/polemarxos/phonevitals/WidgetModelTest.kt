@@ -49,7 +49,7 @@ class WidgetModelTest {
     }
 
     @Test fun styleJsonRoundTripAndThemes() {
-        val s = WStyle(theme = 0, items = listOf(WItem.Storage, WItem.BatTemp), bg = 0xFF123456.toInt(), alpha = 40, rounded = false, header = false, bars = false, mem = WStyle.MEM_FREE, memTotal = true, icons = false, tap = WStyle.TAP_OVERLAY)
+        val s = WStyle(theme = 0, items = listOf(WItem.Storage, WItem.BatTemp), bg = 0xFF123456.toInt(), alpha = 40, rounded = false, header = false, bars = false, mem = WStyle.MEM_FREE, memTotal = true, icons = false, tap = WStyle.TAP_OVERLAY, cols = 2)
         assertEquals(s, WStyle.fromJson(s.toJson()))
         assertEquals(WStyle(), WStyle.fromJson("not json"))
         val light = WStyle().withTheme(WThemes.byId(3)!!)
@@ -75,6 +75,9 @@ class WidgetModelTest {
         val g4 = com.polemarxos.phonevitals.core.WLayout.choose(six.map { it.copy(pct = 50) }, 156f, 184f, WStyle(header = false))
         val geo = com.polemarxos.phonevitals.core.WGeometry.of(g4.cols, g4.rows, 156f, 184f, false, true)
         assert(g4.valueDp * WidgetTiles.LINE <= geo.tileH + 0.01f) { "too tall: $g4 in $geo" }
+        // The user's choice of columns is kept
+        val three = com.polemarxos.phonevitals.core.WLayout.choose(six, 198f, 290f, WStyle(header = false, cols = 3))
+        assertEquals(3 to 2, three.cols to three.rows)
         // A wide 4 × 1 widget puts them in one or two rows
         val wide = com.polemarxos.phonevitals.core.WLayout.choose(six.take(4), 312f, 92f, WStyle())
         assertEquals(4 to 1, wide.cols to wide.rows)

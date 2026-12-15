@@ -1,5 +1,9 @@
 # Changes
 
+## 1.13.0
+- Widget set-up: new **Columns** setting (Auto, 1, 2, 3, 4): choose how many tile columns the widget uses; Auto keeps the arrangement where your values read biggest.
+- Widget set-up: the size buttons are now called **Preview at size** and say clearly that they only change the preview. Android doesn't let apps resize a home-screen widget; long-press it and drag its edges, and it rearranges itself.
+
 ## 1.12.2
 - Widget: resizing on the home screen now changes the layout straight away. On Android 12+ the widget gives the launcher a ready-made layout for every size, so it no longer waits for the launcher to report the new size (some launchers, like HyperOS's, don't).
 - Widget set-up: the preview no longer cuts the big numbers on small sizes (its titles took more height than on the home screen).
