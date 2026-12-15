@@ -200,19 +200,19 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
         if (g.header) Row(Modifier.height((20 * scale).dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.polemarxos.phonevitals.R.drawable.ic_stat), null,
                 Modifier.size((14 * scale).dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
-            Text("PhoneVitals", Modifier.padding(start = 5.dp), color = text, fontSize = sz(12f), fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(if (!vals.charging) "" else if (g.wide) "⚡ Charging" else "⚡", Modifier.weight(1f).padding(start = 6.dp), color = accent, fontSize = sz(11f), maxLines = 1)
-            Text(timeText(System.currentTimeMillis()), color = dim, fontSize = sz(11f))
+            Text("PhoneVitals", Modifier.padding(start = 5.dp), color = text, fontSize = sz(12f), lineHeight = sz(14f), fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(if (!vals.charging) "" else if (g.wide) "⚡ Charging" else "⚡", Modifier.weight(1f).padding(start = 6.dp), color = accent, fontSize = sz(11f), lineHeight = sz(13f), maxLines = 1)
+            Text(timeText(System.currentTimeMillis()), color = dim, fontSize = sz(11f), lineHeight = sz(13f))
         }
         g.tiles.chunked(g.cols).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 row.forEach { t ->
                     Column(Modifier.weight(1f).fillMaxSize().padding(2.dp * scale).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
                         .padding(start = tilePad, end = tilePad, top = 4.dp * scale, bottom = 5.dp * scale)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.height(14.dp * scale), verticalAlignment = Alignment.CenterVertically) {
                             if (g.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.title)), null,
                                 Modifier.padding(end = 3.dp * scale).size(12.dp * scale), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
-                            Text(t.title, color = dim, fontSize = sz(g.titleDp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                            Text(t.title, color = dim, fontSize = sz(g.titleDp), lineHeight = sz(g.titleDp) * 1.2f, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
                         val c = when { st.warn && t.warn == 2 -> Color(WidgetTiles.HOT); st.warn && t.warn == 1 -> Color(WidgetTiles.WARM); else -> text }
                         val vs = sz(g.valueDp)

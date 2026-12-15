@@ -2,6 +2,7 @@ package com.polemarxos.phonevitals
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -215,6 +216,22 @@ class Screens {
         frame.draw(android.graphics.Canvas(bmp))
         java.io.File("build/layout").mkdirs()
         java.io.FileOutputStream("build/layout/widget.png").use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The set-up preview at 2 × 2 with six values (small tiles with bars). */
+    @Test fun c10_widget_preview_small() {
+        val vals = com.polemarxos.phonevitals.core.WValues(31.6f, 76, false, -420, -1.6f, 3910, 34f, 33f, 33f, 8_400_000_000L, 11_600_000_000L, 108_000_000_000L, 490_000_000_000L)
+        val st = com.polemarxos.phonevitals.core.WStyle(items = listOf(com.polemarxos.phonevitals.core.WItem.BatTemp, com.polemarxos.phonevitals.core.WItem.CpuTemp,
+            com.polemarxos.phonevitals.core.WItem.GpuTemp, com.polemarxos.phonevitals.core.WItem.Ram, com.polemarxos.phonevitals.core.WItem.Storage,
+            com.polemarxos.phonevitals.core.WItem.CamTemp), header = false, mem = 1)
+        compose.setContent {
+            MaterialTheme(colorScheme = AppColors) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF3B4A5C))) {
+                    com.polemarxos.phonevitals.ui.WidgetPreview(st, vals, 42, com.polemarxos.phonevitals.core.WSize.G4)
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/layout/widget_preview_small.png")
     }
 
     /** The widget set-up screen. */

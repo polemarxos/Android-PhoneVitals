@@ -199,11 +199,33 @@ class Widget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.w_root, tapIntent(ctx, st.tap, id))
         }
 
+        /** Sizes (dp) the widget gets a ready-made layout for, so the launcher can switch at once while resizing. */
+        private val BUCKETS = listOf(40f, 110f, 180f, 250f).flatMap { w -> listOf(40f, 110f, 180f, 250f).map { h -> w to h } }
+            .filter { (w, h) -> !(w == 40f && h == 250f) && !(w == 250f && h == 40f) }
+
         private fun views(ctx: Context, style: WStyle, vals: WValues, time: Long?, manager: AppWidgetManager, id: Int): RemoteViews {
-            // Laid out for the widget's real size; Android calls back with the new size after a resize
+            fun rv(w: Float, h: Float): RemoteViews {
+                val g = grid(ctx, style, vals, w, h)
+                return RemoteViews(ctx.packageName, layoutOf(g.cols, g.rows)).also { fill(ctx, it, g, style, vals, time, id) }
+            }
+            if (Build.VERSION.SDK_INT >= 31) {
+                // Android 12+: one layout per size; the launcher shows the biggest one that fits, also while resizing,
+                // without waiting for us. The widget's own current sizes are added for the best fit.
+                val real = try {
+                    @Suppress("DEPRECATION")
+                    manager.getAppWidgetOptions(id).getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                } catch (_: Exception) { null }
+                val sizes = LinkedHashMap<android.util.SizeF, RemoteViews>()
+                real?.take(2)?.forEach { if (it.width > 0 && it.height > 0) sizes[it] = rv(it.width, it.height) }
+                for ((w, h) in BUCKETS) {
+                    if (sizes.size >= 16) break
+                    val k = android.util.SizeF(w, h)
+                    if (k !in sizes) sizes[k] = rv(w, h)
+                }
+                return RemoteViews(sizes)
+            }
             val (w, h) = sizeDp(manager, id)
-            val g = grid(ctx, style, vals, w, h)
-            return RemoteViews(ctx.packageName, layoutOf(g.cols, g.rows)).also { fill(ctx, it, g, style, vals, time, id) }
+            return rv(w, h)
         }
 
         /** What a tap on the widget does (chosen for each widget). */
