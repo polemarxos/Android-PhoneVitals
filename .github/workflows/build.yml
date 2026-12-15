@@ -73,6 +73,12 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           tag="v$VERSION"
+          # A release left as a draft (a run stopped half-way): publish it now
+          did=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$tag\" and .draft) | .id" | head -1)
+          if [ -n "$did" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$did" -F draft=false -f make_latest=true >/dev/null
+            echo "Published the draft $tag"
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             # Already released: only add the store screenshots if the release doesn't have them yet.
             have=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '[.assets[].name] | join(" ")')
