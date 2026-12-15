@@ -202,6 +202,10 @@ class Screens {
         java.io.FileOutputStream("build/layout/widget.png").use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** The whole Bench page (ranking included) in one tall picture. */
+    @Config(qualifiers = "w320dp-h2600dp-night-xhdpi")
+    @Test fun c6_bench_all() = shoot("build/layout/bench_all.png", 1.3f) { bench(it) }
+
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
     @Test fun b5_settings() = shoot("build/layout/settings.png", 1.3f) { it.showSettings = true }
 }
