@@ -20,7 +20,7 @@ Temperature and battery log for Android: what heats the phone, battery health an
 
 **Notification:** while logging, it shows battery, CPU and GPU temperature, battery %, current and power, with a *Pause* button. It refreshes every 10 s while the screen is on (5 s, or only with each reading, in Settings) and never while the phone sleeps. It can be minimized (no status-bar icon) or hidden (Android 13+); logging keeps running and alerts still show.
 
-**Home-screen widget:** battery, CPU and GPU temperature, level and current. Long-press the home screen → Widgets → PhoneVitals.
+**Home-screen widget:** battery, CPU and GPU temperature, level, current and watts; when it is tall enough also RAM and storage use with bars. Long-press the home screen → Widgets → PhoneVitals, then resize it.
 
 **Live overlay:** a small box over other apps (also games) with temperatures, power and CPU clock. Drag it to move it. Turn it on in Settings.
 

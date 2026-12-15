@@ -1,5 +1,8 @@
 # Changes
 
+## 1.6.0
+- The home-screen widget uses its full height: battery temperature, CPU and GPU temperature, battery %, current and watts, and RAM and storage use with bars. On a small widget it keeps the compact layout; the right one is chosen by the widget's size.
+
 ## 1.5.0
 - The logging notification refreshes every 10 seconds while the screen is on (Settings → Logging → Notification refresh: with each reading, every 10 s or every 5 s). These quick updates aren't saved to the log and stop when the screen turns off, so they cost no battery while the phone sleeps.
 - New setting to hide the logging notification: Shown, Minimized (no icon in the status bar) or Hidden (Android 13 and newer). Logging keeps running; alerts still show.
