@@ -75,6 +75,8 @@ class WidgetConfigActivity : ComponentActivity() {
         val wp = WidgetPrefs(this)
         val start = if (id != AppWidgetManager.INVALID_APPWIDGET_ID) wp.get(id) else wp.default()
         val s = LoggerService.latest
+        // The real size of this widget, so the preview shows the same layout
+        val real = if (id != AppWidgetManager.INVALID_APPWIDGET_ID) Widget.sizeDp(AppWidgetManager.getInstance(this), id) else null
         val vals = Widget.values(this, s, WItem.entries.toSet()).let {
             // Example values where the phone has none yet
             it.copy(batTemp = it.batTemp ?: 31.4f, batPct = it.batPct ?: 76, currentMa = it.currentMa ?: -420, watts = it.watts ?: -1.6f,
@@ -83,7 +85,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val hot = Prefs(this).hotC
         setContent {
             MaterialTheme(colorScheme = AppColors) {
-                WidgetSetup(start, vals, hot, allWidgets = id == AppWidgetManager.INVALID_APPWIDGET_ID, onCancel = { finish() }) { style ->
+                WidgetSetup(start, vals, hot, allWidgets = id == AppWidgetManager.INVALID_APPWIDGET_ID, real = real, onCancel = { finish() }) { style ->
                     wp.setDefault(style)
                     if (id != AppWidgetManager.INVALID_APPWIDGET_ID) wp.set(id, style)
                     else AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this, Widget::class.java)).forEach { wp.set(it, style) }
@@ -98,9 +100,10 @@ class WidgetConfigActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, onCancel: () -> Unit, onSave: (WStyle) -> Unit) {
+fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, real: Pair<Float, Float>? = null, onCancel: () -> Unit, onSave: (WStyle) -> Unit) {
     var st by remember { mutableStateOf(start) }
-    var size by remember { mutableStateOf(WSize.G4) }
+    val realSize = real?.let { WSize.fit(it.first, it.second) }
+    var size by remember { mutableStateOf(realSize ?: WSize.G4) }
     Scaffold(
         topBar = {
             TopAppBar(title = { Text(if (allWidgets) "Widget style (all widgets)" else "Widget") },
@@ -117,9 +120,9 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, onC
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Section("Preview") {
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF3B4A5C)).padding(16.dp), contentAlignment = Alignment.Center) {
-                    WidgetPreview(st, vals, hot, size)
+                    WidgetPreview(st, vals, hot, size, if (size == realSize) real else null)
                 }
-                Choice("Size", WSize.entries, size, { it.label }) { size = it }
+                Choice("Size", WSize.entries, size, { if (it == realSize) "${it.label} (this widget)" else it.label }) { size = it }
                 Hint("Resize the widget on the home screen (long press → drag its edges); it picks the matching layout by itself.")
             }
             Section("Theme") {
@@ -154,6 +157,12 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, onC
                     OutlinedButton(onClick = { st = st.copy(items = emptyList()) }) { Text("Clear") }
                 }
             }
+            if (WItem.Ram in st.items || WItem.Storage in st.items) Section("RAM and storage") {
+                Choice("Show", listOf(WStyle.MEM_PCT, WStyle.MEM_USED, WStyle.MEM_FREE), st.mem,
+                    { when (it) { WStyle.MEM_USED -> "Used (GB / MB)"; WStyle.MEM_FREE -> "Free (GB / MB)"; else -> "Percent used" } }) { st = st.copy(mem = it) }
+                SwitchRow("Total in the title", "For example “RAM · 12 GB”, “Storage · 512 GB”", st.memTotal) { st = st.copy(memTotal = it) }
+                Hint("The bar always shows how full it is.")
+            }
             Section("Details") {
                 SwitchRow("Title row", "App name, charging and update time (2 × 2 and bigger)", st.header) { st = st.copy(header = it) }
                 SwitchRow("Bars", "Small bars under battery %, RAM and storage", st.bars) { st = st.copy(bars = it) }
@@ -164,17 +173,25 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, onC
     }
 }
 
-/** The widget drawn as on the home screen (one cell ≈ 76 dp). */
+/** The widget drawn as on the home screen, with the same text sizes ([real] = this widget's size in dp). */
 @Composable
-fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize) {
+fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pair<Float, Float>? = null) {
     val st = style.resolved()
-    val cell = 76.dp
     val (cw, ch) = when (size) { WSize.S1 -> 1 to 1; WSize.R2 -> 2 to 1; WSize.R4 -> 4 to 1; WSize.G4 -> 2 to 2; WSize.G6 -> 3 to 2; WSize.G8 -> 4 to 2; WSize.G9 -> 3 to 3; WSize.G12 -> 4 to 3 }
-    val tiles = WidgetTiles.tiles(st.items, vals, hot, short = size.cols >= 3).ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
+    // A typical cell is about 78 × 92 dp; never wider than the screen
+    var w = real?.first ?: (cw * 78f); var h = real?.second ?: (ch * 92f)
+    if (w > 300f) { h *= 300f / w; w = 300f }
+    val tiles = WidgetTiles.tiles(st.items, vals, hot, st).ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
+    val rowsUsed = (tiles.size + size.cols - 1) / size.cols
+    val g = com.polemarxos.phonevitals.core.WGeometry.of(size, w, h, st.header, rowsUsed, st.bars && tiles.any { it.pct != null })
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val valueSp = with(d) { WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax).dp.toSp() }
+    val titleSp = with(d) { WidgetTiles.titleSize(tiles, g.tileW).dp.toSp() }
     val text = Color(st.text); val dim = Color(st.dimText()); val accent = Color(st.accent)
-    val valueSp = when { size == WSize.S1 -> 22; size.cols >= 4 -> 14; size.cols == 3 -> 16; else -> 19 }
-    Column(Modifier.size(cell * cw, cell * ch).clip(RoundedCornerShape(if (st.rounded) 22.dp else 6.dp)).background(Color(st.bgArgb())).padding(if (size == WSize.S1) 4.dp else 6.dp)) {
-        if (size.header && st.header) Row(Modifier.padding(horizontal = 4.dp).padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    val pad = if (size == WSize.S1) 4.dp else 6.dp
+    val tilePad = if (size.cols <= 2) 8.dp else 6.dp
+    Column(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(if (st.rounded) 22.dp else 6.dp)).background(Color(st.bgArgb())).padding(pad)) {
+        if (size.header && st.header) Row(Modifier.height(20.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(accent, CircleShape))
             Text("PhoneVitals", Modifier.padding(start = 5.dp), color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             Text(if (vals.charging && size.cols >= 3) "⚡ Charging" else "", Modifier.weight(1f).padding(start = 6.dp), color = accent, fontSize = 11.sp, maxLines = 1)
@@ -183,11 +200,17 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize) {
         tiles.chunked(size.cols).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 row.forEach { t ->
-                    Column(Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A)).padding(horizontal = 7.dp, vertical = 2.dp),
-                        verticalArrangement = Arrangement.Center) {
-                        Text(t.title.uppercase(), color = dim, fontSize = 9.sp, letterSpacing = 0.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(t.value, color = when { st.warn && t.warn == 2 -> Color(WidgetTiles.HOT); st.warn && t.warn == 1 -> Color(WidgetTiles.WARM); else -> text },
-                            fontSize = valueSp.sp, lineHeight = (valueSp + 2).sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    Column(Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
+                        .padding(start = tilePad, end = tilePad, top = 4.dp, bottom = 5.dp)) {
+                        Text(t.title, color = dim, fontSize = titleSp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        val (num, unit) = WidgetTiles.split(t.value)
+                        val c = when { st.warn && t.warn == 2 -> Color(WidgetTiles.HOT); st.warn && t.warn == 1 -> Color(WidgetTiles.WARM); else -> text }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            Text(androidx.compose.ui.text.buildAnnotatedString {
+                                append(num)
+                                if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = valueSp * WidgetTiles.UNIT_SCALE)); append(unit); pop() }
+                            }, color = c, fontSize = valueSp, lineHeight = valueSp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        }
                         if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.padding(top = 2.dp).fillMaxWidth().height(3.dp),
                             color = accent, trackColor = Color(0x33808A9A), drawStopIndicator = {})
                     }

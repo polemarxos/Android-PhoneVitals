@@ -68,34 +68,52 @@ class Widget : AppWidgetProvider() {
             val cam = if (WItem.CamTemp in need) try { Thermal.temps().camera } catch (_: Exception) { null } else null
             val ram = if (WItem.Ram in need) try {
                 val mi = ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
-                if (mi.totalMem > 0) ((mi.totalMem - mi.availMem) * 100 / mi.totalMem).toInt() else null
+                if (mi.totalMem > 0) (mi.totalMem - mi.availMem) to mi.totalMem else null
             } catch (_: Exception) { null } else null
             val st = if (WItem.Storage in need) try {
                 val f = StatFs(Environment.getDataDirectory().path)
-                if (f.totalBytes > 0) ((f.totalBytes - f.availableBytes) * 100 / f.totalBytes).toInt() else null
+                if (f.totalBytes > 0) (f.totalBytes - f.availableBytes) to f.totalBytes else null
             } catch (_: Exception) { null } else null
             return WValues(
                 batTemp = s?.tempC, batPct = s?.level, charging = s?.plugged == true, currentMa = s?.currentMa, watts = s?.watts,
-                voltageMv = s?.voltageMv, cpuTemp = s?.cpuTempC, gpuTemp = s?.gpuTempC, camTemp = cam, ramPct = ram, storagePct = st,
+                voltageMv = s?.voltageMv, cpuTemp = s?.cpuTempC, gpuTemp = s?.gpuTempC, camTemp = cam, ramUsed = ram?.first, ramTotal = ram?.second, stUsed = st?.first, stTotal = st?.second,
             )
         }
 
         /** Fills one layout of [size] with the tiles of [style]. */
-        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, size: WSize, style: WStyle, vals: WValues, time: Long?) {
+        /** "7.4 GB" with the unit smaller than the number. */
+        fun styled(value: String): CharSequence {
+            val (n, u) = WidgetTiles.split(value)
+            if (u.isEmpty()) return value
+            return android.text.SpannableString(n + u).apply {
+                setSpan(android.text.style.RelativeSizeSpan(WidgetTiles.UNIT_SCALE), n.length, n.length + u.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+
+        /** Fills one layout of [size], [wDp] × [hDp] dp on screen, with the tiles of [style]. */
+        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, size: WSize, style: WStyle, vals: WValues, time: Long?, wDp: Float, hDp: Float) {
             val st = style.resolved()
             v.setImageViewResource(R.id.w_bg, if (st.rounded) R.drawable.widget_shape_round else R.drawable.widget_shape_square)
             v.setInt(R.id.w_bg, "setColorFilter", st.bg or (0xFF shl 24))
             v.setInt(R.id.w_bg, "setImageAlpha", st.alpha.coerceIn(0, 100) * 255 / 100)
-            val tiles = WidgetTiles.tiles(st.items, vals, Prefs(ctx).hotC, short = size.cols >= 3)
-                .ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }
+            val tiles = WidgetTiles.tiles(st.items, vals, Prefs(ctx).hotC, st)
+                .ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
+            // One size for all values and one for all titles, so that nothing is cut and the tiles match
+            val rowsUsed = (tiles.size + size.cols - 1) / size.cols
+            val g = com.polemarxos.phonevitals.core.WGeometry.of(size, wDp, hDp, st.header, rowsUsed, st.bars && tiles.any { it.pct != null })
+            val valueDp = WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax)
+            val titleDp = WidgetTiles.titleSize(tiles, g.tileW)
+            val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
             val accent = ColorStateList.valueOf(st.accent)
             for (i in 0 until size.slots) {
                 val t = tiles.getOrNull(i)
                 if (t == null) { v.setViewVisibility(TILE[i], View.GONE); continue }
                 v.setViewVisibility(TILE[i], View.VISIBLE)
                 v.setTextViewText(TITLE[i], t.title)
+                v.setTextViewTextSize(TITLE[i], dip, titleDp)
                 v.setTextColor(TITLE[i], st.dimText())
-                v.setTextViewText(VALUE[i], t.value)
+                v.setTextViewText(VALUE[i], styled(t.value))
+                v.setTextViewTextSize(VALUE[i], dip, valueDp)
                 v.setTextColor(VALUE[i], if (st.warn && t.warn == 2) WidgetTiles.HOT else if (st.warn && t.warn == 1) WidgetTiles.WARM else st.text)
                 if (st.bars && t.pct != null) {
                     v.setViewVisibility(BAR[i], View.VISIBLE)
@@ -118,15 +136,24 @@ class Widget : AppWidgetProvider() {
         }
 
         private fun views(ctx: Context, style: WStyle, vals: WValues, time: Long?, manager: AppWidgetManager, id: Int): RemoteViews {
-            fun rv(size: WSize) = RemoteViews(ctx.packageName, layoutOf(size)).also { fill(ctx, it, size, style, vals, time) }
+            val (w, h) = sizeDp(manager, id)
+            // Text sizes are worked out for the widget's real size; a layout bigger than that gets its own minimum size
+            fun rv(size: WSize) = RemoteViews(ctx.packageName, layoutOf(size)).also {
+                fill(ctx, it, size, style, vals, time, maxOf(w, size.minWdp), maxOf(h, size.minHdp))
+            }
             if (Build.VERSION.SDK_INT >= 31) {
                 // The launcher picks the biggest layout that fits the widget's size, also while resizing.
                 return RemoteViews(WSize.entries.associate { SizeF(it.minWdp, it.minHdp) to rv(it) })
             }
-            val o = manager.getAppWidgetOptions(id)
-            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110)
-            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110)
-            return rv(WSize.fit(w.toFloat(), h.toFloat()))
+            return rv(WSize.fit(w, h))
+        }
+
+        /** The widget's size on screen in dp (portrait: the narrow width and the tall height). */
+        fun sizeDp(manager: AppWidgetManager, id: Int): Pair<Float, Float> {
+            val o = try { manager.getAppWidgetOptions(id) } catch (_: Exception) { null }
+            val w = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+            val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+            return (if (w > 0) w.toFloat() else 150f) to (if (h > 0) h.toFloat() else 150f)
         }
 
         fun update(ctx: Context, s: Sample?, manager: AppWidgetManager = AppWidgetManager.getInstance(ctx),

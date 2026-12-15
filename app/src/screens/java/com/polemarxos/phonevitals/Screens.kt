@@ -188,7 +188,7 @@ class Screens {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         val d = ctx.resources.displayMetrics.density
         val s = day(System.currentTimeMillis()).last().copy(tempC = 32.5f, level = 43, currentMa = -318, cpuTempC = 37.2f, gpuTempC = 36.1f, voltageMv = 3870, plugged = true)
-        val vals = com.polemarxos.phonevitals.monitor.Widget.values(ctx, s, emptySet()).copy(camTemp = 33f, ramPct = 61, storagePct = 44)
+        val vals = com.polemarxos.phonevitals.monitor.Widget.values(ctx, s, emptySet()).copy(camTemp = 33f, ramUsed = 7_400_000_000L, ramTotal = 11_600_000_000L, stUsed = 108_000_000_000L, stTotal = 490_000_000_000L)
         val cell = 76
         val shots = listOf(
             com.polemarxos.phonevitals.core.WSize.S1 to 1, com.polemarxos.phonevitals.core.WSize.R2 to 3, com.polemarxos.phonevitals.core.WSize.R4 to 4,
@@ -203,7 +203,7 @@ class Screens {
             val (cw, ch) = cells.getValue(size.name)
             val style = com.polemarxos.phonevitals.core.WThemes.byId(theme)!!.let { com.polemarxos.phonevitals.core.WStyle().withTheme(it) }
             val rv = android.widget.RemoteViews(ctx.packageName, com.polemarxos.phonevitals.monitor.Widget.layoutOf(size))
-            com.polemarxos.phonevitals.monitor.Widget.fill(ctx, rv, size, style, vals, s.t)
+            com.polemarxos.phonevitals.monitor.Widget.fill(ctx, rv, size, style.copy(items = com.polemarxos.phonevitals.core.WItem.entries.toList(), mem = theme % 3, memTotal = theme % 2 == 0), vals, s.t, cw * cell * 1f, ch * cell * 1f)
             val v = rv.apply(ctx, frame)
             frame.addView(v, android.widget.FrameLayout.LayoutParams((cw * cell * d).toInt(), (ch * cell * d).toInt()).apply { topMargin = (y * d).toInt(); leftMargin = (12 * d).toInt() })
             y += ch * cell + 12
@@ -219,7 +219,7 @@ class Screens {
 
     /** The widget set-up screen. */
     @Test fun c9_widget_setup() {
-        val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 61, null, 44, null)
+        val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 7_400_000_000L, 11_600_000_000L, 108_000_000_000L, 490_000_000_000L)
         compose.setContent {
             androidx.compose.material3.MaterialTheme(colorScheme = AppColors) {
                 com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(), vals, 42, false, {}) {}

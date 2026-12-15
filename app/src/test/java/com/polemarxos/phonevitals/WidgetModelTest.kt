@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WidgetModelTest {
-    private val v = WValues(batTemp = 41f, batPct = 76, charging = true, currentMa = 1200, watts = 4.7f, cpuTemp = 82f, gpuTemp = 50f, ramPct = 61)
+    private val v = WValues(batTemp = 41f, batPct = 76, charging = true, currentMa = 1200, watts = 4.7f, cpuTemp = 82f, gpuTemp = 50f, ramUsed = 61, ramTotal = 100)
 
     @Test fun tilesInPickedOrderSkippingMissing() {
         val t = WidgetTiles.tiles(listOf(WItem.CpuTemp, WItem.CamTemp, WItem.BatPct, WItem.BatTemp, WItem.Ram), v, hotC = 42)
@@ -18,6 +18,27 @@ class WidgetModelTest {
         assertEquals(listOf("82°", "76%⚡", "41.0°", "61%"), t.map { it.value })
         assertEquals(listOf(2, 0, 1, 0), t.map { it.warn })
         assertEquals(76, t[1].pct)
+    }
+
+    @Test fun memoryAsBytesAndSizesFit() {
+        val m = WValues(ramUsed = 7_945_000_000L, ramTotal = 11_811_160_064L, stUsed = 108_000_000_000L, stTotal = 490_000_000_000L)
+        val used = WStyle(mem = WStyle.MEM_USED, memTotal = true)
+        val t = WidgetTiles.tiles(listOf(WItem.Ram, WItem.Storage), m, 42, used)
+        assertEquals(listOf("RAM · 12 GB", "Storage · 512 GB"), t.map { it.title })
+        assertEquals(listOf("7.4 GB", "108 GB"), t.map { it.value })
+        assertEquals(listOf(67, 22), t.map { it.pct })
+        val free = WidgetTiles.tiles(listOf(WItem.Ram), m, 42, WStyle(mem = WStyle.MEM_FREE))
+        assertEquals("RAM free" to "3.6 GB", free[0].title to free[0].value)
+        assertEquals("640 MB", WidgetTiles.bytes(640L * 1024 * 1024, true))
+        assertEquals("7.4" to " GB", WidgetTiles.split("7.4 GB"))
+        assertEquals("24.6°" to "", WidgetTiles.split("24.6°"))
+        assertEquals("76" to "%⚡", WidgetTiles.split("76%⚡"))
+        // One size for all values: the longest decides, and it fits the tile
+        val tiles = listOf(com.polemarxos.phonevitals.core.WTile("Battery", "24.6°"), com.polemarxos.phonevitals.core.WTile("CPU", "27°"))
+        val size = WidgetTiles.valueSize(tiles, 46f, 60f, 30f)
+        assert(size * WidgetTiles.ems("24.6°") <= 46f) { "too big: $size" }
+        assert(size > 15f) { "too small: $size" }
+        assertEquals(11f, WidgetTiles.titleSize(listOf(com.polemarxos.phonevitals.core.WTile("Storage", "1")), 46f))
     }
 
     @Test fun styleJsonRoundTripAndThemes() {
