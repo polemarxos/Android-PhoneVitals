@@ -14,8 +14,8 @@ class WidgetModelTest {
 
     @Test fun tilesInPickedOrderSkippingMissing() {
         val t = WidgetTiles.tiles(listOf(WItem.CpuTemp, WItem.CamTemp, WItem.BatPct, WItem.BatTemp, WItem.Ram), v, hotC = 42)
-        assertEquals(listOf("CPU", "Charge ⚡", "Battery", "RAM"), t.map { it.title })
-        assertEquals(listOf("82°", "76%", "41.0°", "61%"), t.map { it.value })
+        assertEquals(listOf("CPU", "Charge", "Battery", "RAM"), t.map { it.title })
+        assertEquals(listOf("82°", "76%⚡", "41.0°", "61%"), t.map { it.value })
         assertEquals(listOf(2, 0, 1, 0), t.map { it.warn })
         assertEquals(76, t[1].pct)
     }

@@ -125,7 +125,7 @@ object WidgetTiles {
     fun tiles(items: List<WItem>, v: WValues, hotC: Int, short: Boolean = false): List<WTile> = items.mapNotNull { item ->
         when (item) {
             WItem.BatTemp -> v.batTemp?.let { WTile(item.title, String.format(Locale.US, "%.1f°", it), warn = lvl(it, hotC - 4f, hotC.toFloat())) }
-            WItem.BatPct -> v.batPct?.let { WTile(if (v.charging) "Charge ⚡" else item.title, "$it%", pct = it) }
+            WItem.BatPct -> v.batPct?.let { WTile(item.title, if (v.charging) "$it%⚡" else "$it%", pct = it) }
             WItem.Power -> v.watts?.let { WTile(item.title, String.format(Locale.US, "%.1f W", kotlin.math.abs(it))) }
             WItem.Current -> v.currentMa?.let { WTile(item.title, String.format(Locale.US, "%+d mA", it)) }
             WItem.Voltage -> v.voltageMv?.let { WTile(item.title, String.format(Locale.US, "%.2f V", it / 1000f)) }

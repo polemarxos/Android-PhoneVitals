@@ -1,5 +1,10 @@
 # Changes
 
+## 1.10.0
+- New home-screen widget design: tiles with a small title and a big value, clean and readable, in **8 sizes** from 1 × 1 to 4 × 3 (resize it; it picks the matching layout by itself).
+- Each widget is set up when you add it (and later: long-press → settings, or Settings → Style all widgets): what it shows and in which order (battery temperature, %, power, current, voltage, CPU, GPU and camera temperature, RAM, storage), **themes** (Dark glass, AMOLED, Light, Neon, Sunset, See-through) or **Custom** text, background and accent colours, background **opacity** (none to 100%), rounded or square corners, title row, bars, warning colours. Live preview at every size.
+- Every widget can have its own style.
+
 ## 1.9.1
 - *Hide while PhoneVitals is open* now hides the overlay on every tab, also on the Overlay tab (where it covered the settings); the preview there shows your changes.
 

@@ -183,12 +183,12 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize) {
         tiles.chunked(size.cols).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 row.forEach { t ->
-                    Column(Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A)).padding(horizontal = 7.dp, vertical = 4.dp),
+                    Column(Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A)).padding(horizontal = 7.dp, vertical = 2.dp),
                         verticalArrangement = Arrangement.Center) {
                         Text(t.title.uppercase(), color = dim, fontSize = 9.sp, letterSpacing = 0.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.value, color = when { st.warn && t.warn == 2 -> Color(WidgetTiles.HOT); st.warn && t.warn == 1 -> Color(WidgetTiles.WARM); else -> text },
                             fontSize = valueSp.sp, lineHeight = (valueSp + 2).sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                        if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp),
+                        if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.padding(top = 2.dp).fillMaxWidth().height(3.dp),
                             color = accent, trackColor = Color(0x33808A9A), drawStopIndicator = {})
                     }
                 }
