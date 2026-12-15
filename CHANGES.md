@@ -1,5 +1,17 @@
 # Changes
 
+## 1.4.0
+- Fixed: an idle phone drawing under 20 mA (screen off at night) could be logged as drawing 1–20 A, because the unit was guessed per reading. The app now learns once whether this phone reports µA or mA (Settings → Battery to set it by hand). Readings already logged that way are corrected and the day summaries rebuilt.
+- Better overnight logging: a wake-up allowed in deep sleep takes a reading about every 16 minutes, so nights no longer have hour-long gaps.
+- Time on the lock screen no longer counts for the last app used.
+- Real storage read speed: the read test now reads installed apps that weren't used lately (from flash) instead of the file it just wrote (from memory). Read scores are lower than before and comparable between phones.
+- Battery capacity and health: impossible charge-counter values are rejected, other units (mAh, 10 µAh) are recognised, readings near empty or full are skipped, and no estimate is shown while the readings disagree.
+- New setting for phones with two battery cells (some Xiaomi), where watts looked half of the real value.
+- New: Settings → Battery → Diagnostics shows every raw value the app reads (current, voltage, charge counter, kernel battery files, temperature sensors, logger state) and can share them as text.
+- Time left is shown separately for screen on and screen off, from the last 3 days.
+- The home-screen widget also refreshes while logging is paused (when the app is open and every 30 minutes).
+- Clear the log now asks whether to also delete the day summaries and charging history; by default they stay.
+
 ## 1.3.0
 - The Apps tab is now **Battery usage**: for each app, the battery used while it was on screen (mAh and % of the battery), the average current and the time on screen. Sort by most battery, most time or highest drain.
 - Removed temperatures per app (in Battery usage, day summaries and next to the hottest moment): the battery heats and cools too slowly to say which app caused it, so those numbers were misleading.

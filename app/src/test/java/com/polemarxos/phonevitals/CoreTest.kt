@@ -30,7 +30,13 @@ class CoreTest {
         assertEquals(-450, Battery.normalizeCurrent(450_000, plugged = false, status = 3))   // µA, wrong sign
         assertEquals(-450, Battery.normalizeCurrent(-450_000, plugged = false, status = 3))
         assertEquals(1200, Battery.normalizeCurrent(-1_200_000, plugged = true, status = 2)) // charging, inverted sign
-        assertEquals(-300, Battery.normalizeCurrent(300, plugged = false, status = 3))       // phone that reports mA
+        assertEquals(-300, Battery.normalizeCurrent(300, plugged = false, status = 3, unit = Battery.CurrentUnit.MilliAmps)) // phone that reports mA
+        // 15 mA at night on a µA phone is 15 000 µA, not 15 000 mA (the 1.3.0 bug)
+        assertEquals(-15, Battery.normalizeCurrent(15_000, plugged = false, status = 3))
+        assertEquals(Battery.CurrentUnit.MicroAmps, Battery.detectUnit(-450_000))
+        assertEquals(Battery.CurrentUnit.MilliAmps, Battery.detectUnit(-450))
+        assertNull(Battery.detectUnit(5_000))
+        assertNull(Battery.detectUnit(0))
         assertEquals(0, Battery.normalizeCurrent(Int.MIN_VALUE, false, 3))
         // On the charger but full or "not charging": the sign is kept as reported
         assertEquals(-100, Battery.normalizeCurrent(-100_000, plugged = true, status = 5))
@@ -40,9 +46,13 @@ class CoreTest {
         assertEquals(4000, Battery.normalizeVoltage(4))
         assertEquals(4123, Battery.normalizeVoltage(4123))
         assertEquals(5000, Battery.capacityMah(2_500_000, 50))
-        assertNull(Battery.capacityMah(2_500_000, 5))
+        assertNull(Battery.capacityMah(2_500_000, 5))       // near empty: not used
+        assertNull(Battery.capacityMah(2_500_000, 98))      // near full: not used
         assertNull(Battery.capacityMah(0, 50))
-        assertNull(Battery.capacityMah(100, 50))
+        assertEquals(5000, Battery.capacityMah(2_500, 50))  // counter in mAh: found by the power-of-ten check
+        assertEquals(6000, Battery.capacityMah(3_000_000, 50, designMah = 6000))
+        assertEquals(5700, Battery.capacityMah(285_000, 50, designMah = 6000))  // counter in 10 µAh
+        assertNull(Battery.capacityMah(1_000_000, 50, designMah = 6000))        // 2000 mAh: not this battery
     }
 
     @Test fun idleSamplesAreSkipped() {
@@ -82,13 +92,18 @@ class CoreTest {
         val charging = (0..60).map { s(it * min, level = 50 + it / 6, plugged = true) }
         assertNull(Analysis.drainPerHour(charging))
         assertEquals(5f, Analysis.hoursLeft(50, 10f)!!, 0.01f)
+        val mixed = (0..120).map { s(it * min, level = 100 - it / 4, screen = it < 60) }  // same drain either way here
+        assertNotNull(Analysis.drainPerHour(mixed, screen = true)); assertNotNull(Analysis.drainPerHour(mixed, screen = false))
+        assertNull(Analysis.drainPerHour(mixed.take(20), screen = false))
         assertNull(Analysis.hoursLeft(50, 0f))
     }
 
     @Test fun capacityIsTheMedian() {
-        val list = listOf(s(0, level = 50, cc = 2_400_000), s(1, level = 50, cc = 2_500_000), s(2, level = 50, cc = 2_600_000), s(3, level = 50, cc = 9_000_000))
-        assertEquals(5200, Analysis.capacityMah(list))
+        val list = listOf(s(0, level = 50, cc = 2_450_000), s(1, level = 50, cc = 2_500_000), s(2, level = 50, cc = 2_550_000), s(3, level = 50, cc = 9_000_000))
+        assertEquals(5000, Analysis.capacityMah(list))
         assertNull(Analysis.capacityMah(list.take(2)))
+        val noisy = listOf(1_500_000L, 2_000_000L, 2_500_000L, 3_000_000L, 3_500_000L).mapIndexed { i, c -> s(i.toLong(), level = 50, cc = c) }
+        assertNull(Analysis.capacityMah(noisy))             // estimates disagree: the counter isn't trustworthy
     }
 
     @Test fun summaryOfADay() {

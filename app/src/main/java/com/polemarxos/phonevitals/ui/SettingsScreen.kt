@@ -31,12 +31,32 @@ import com.polemarxos.phonevitals.monitor.Permissions
 import com.polemarxos.phonevitals.update.Updater
 
 @Composable
+fun DiagnosticsScreen(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDiagnostics() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Hint("Every raw value the app reads on this phone. Share it (or screenshots) to check that temperatures, current, watts and capacity are read correctly.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { vm.loadDiagnostics() }) { Text("Refresh") }
+            OutlinedButton(onClick = {
+                val text = com.polemarxos.phonevitals.sysinfo.Diagnostics.asText(vm.diagnostics)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+                ctx.startActivity(android.content.Intent.createChooser(send, "Share diagnostics"))
+            }, enabled = vm.diagnostics.isNotEmpty()) { Text("Share") }
+        }
+        if (vm.diagnostics.isEmpty()) Hint("Reading…")
+        vm.diagnostics.forEach { sec -> Section(sec.title) { sec.rows.forEach { (k, v) -> LabelRow(k, v) } } }
+    }
+}
+
+@Composable
 fun SettingsScreen(vm: AppViewModel) {
     vm.prefsTick
     val p = vm.prefs
     val ctx = LocalContext.current
     val uri = LocalUriHandler.current
     var confirmClear by remember { mutableStateOf(false) }
+    var clearSummaries by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let { u -> vm.backup(u) } }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { restoreUri = it }
@@ -81,6 +101,11 @@ fun SettingsScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Hint("Leave empty to use what Android knows. Type the number from the phone's specifications if the health looks wrong.")
+            Choice("Battery cells", listOf(1, 2), p.cells, { if (it == 1) "1 cell" else "2 cells" }) { v -> vm.update { cells = v } }
+            Hint("Some Xiaomi phones have two cells but report the voltage of one, so watts look half: if charging power is about half of what your charger gives (e.g. 45 W on a 90 W charger at low %), choose 2 cells.")
+            Choice("Current reported in", listOf(0, 1, 2), if (p.currentUnitManual) p.currentUnit else 0,
+                { when (it) { 1 -> "µA"; 2 -> "mA"; else -> "Automatic" + when (p.currentUnit) { 1 -> " (µA)"; 2 -> " (mA)"; else -> "" } } }) { vm.setUnit(it) }
+            TextButton(onClick = { vm.showDiagnostics = true }) { Text("Diagnostics – all raw values") }
         }
         Section("Phone settings") {
             Hint("If logging stops by itself, the system is closing the app. Allow these:")
@@ -119,8 +144,13 @@ fun SettingsScreen(vm: AppViewModel) {
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
         title = { Text("Clear the log?") },
-        text = { Text("All logged temperatures and battery readings are deleted. Benchmark results stay.") },
-        confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearLog() }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
+        text = {
+            Column {
+                Text("All detailed readings (temperature, battery, apps) are deleted. Benchmark results stay.")
+                SwitchRow("Also delete day summaries and charging history", "Otherwise they stay in Logs", clearSummaries) { clearSummaries = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearLog(clearSummaries) }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
     )
 }

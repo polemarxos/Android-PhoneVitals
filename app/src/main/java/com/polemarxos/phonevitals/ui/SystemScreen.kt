@@ -70,8 +70,10 @@ private fun BatteryHealth(vm: AppViewModel) {
         if (now != null && now.plugged) LabelRow("Charging power", String.format(Locale.US, "%.1f W (%d mA)", now.watts, now.currentMa))
         b.chargeTimeLeftMs?.let { LabelRow("Full in", durationText(it)) }
         if (now != null && !now.plugged) {
-            val left = com.polemarxos.phonevitals.core.Analysis.hoursLeft(now.level, vm.drainRate)
-            LabelRow("Time left", left?.let { "about " + durationText((it * 3_600_000).toLong()) + " at your recent use" } ?: "Needs about 30 min of logging off the charger")
+            val on = com.polemarxos.phonevitals.core.Analysis.hoursLeft(now.level, vm.drainOn)
+            val off = com.polemarxos.phonevitals.core.Analysis.hoursLeft(now.level, vm.drainOff)
+            LabelRow("Time left, screen on", on?.let { durationText((it * 3_600_000).toLong()) } ?: "needs more logging")
+            LabelRow("Time left, screen off", off?.let { durationText((it * 3_600_000).toLong()) } ?: "needs more logging")
         }
         Hint("Health compares what the battery holds now (from Android's charge counter, averaged over the last two weeks) with its design capacity. It gets more accurate the longer the app logs.")
     }

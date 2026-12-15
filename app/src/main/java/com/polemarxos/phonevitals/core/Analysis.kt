@@ -8,7 +8,7 @@ object Analysis {
     const val KEEP_ALIVE_MS = 15 * 60_000L
 
     /** Longer gaps mean the logger was off (or the phone asleep): they break lines and don't count as time. */
-    const val MAX_GAP_MS = 20 * 60_000L
+    const val MAX_GAP_MS = 30 * 60_000L
 
     /**
      * Whether [s] is worth writing after [last] (the last stored sample).
@@ -64,12 +64,13 @@ object Analysis {
     }
 
     /** Battery % used per hour while not on the charger, over the samples given; null if there is too little data. */
-    fun drainPerHour(samples: List<Sample>, minMs: Long = 30 * 60_000L): Float? {
+    fun drainPerHour(samples: List<Sample>, minMs: Long = 30 * 60_000L, screen: Boolean? = null): Float? {
         var dropped = 0; var ms = 0L
         for (i in 1 until samples.size) {
             val a = samples[i - 1]; val b = samples[i]
             val gap = b.t - a.t
             if (a.plugged || b.plugged || gap <= 0 || gap > MAX_GAP_MS) continue
+            if (screen != null && (a.screenOn != screen || b.screenOn != screen)) continue
             dropped += max(0, a.level - b.level)
             ms += gap
         }
@@ -81,10 +82,15 @@ object Analysis {
     fun hoursLeft(level: Int, rate: Float?): Float? = if (rate == null || rate <= 0.05f) null else level / rate
 
     /** Median of the capacity estimates (mAh) of all samples, or null. */
-    fun capacityMah(samples: List<Sample>): Int? {
-        val v = samples.mapNotNull { Battery.capacityMah(it.chargeUah, it.level) }.sorted()
+    /** Median of the capacity estimates (mAh) of all samples; null with fewer than 3 usable ones or too much spread. */
+    fun capacityMah(samples: List<Sample>, designMah: Int? = null): Int? {
+        val v = samples.mapNotNull { Battery.capacityMah(it.chargeUah, it.level, designMah) }.sorted()
         if (v.size < 3) return null
-        return v[v.size / 2]
+        val med = v[v.size / 2]
+        // The middle half of the estimates should agree within 15%; otherwise the counter isn't trustworthy.
+        val q1 = v[v.size / 4]; val q3 = v[v.size * 3 / 4]
+        if (med <= 0 || (q3 - q1).toDouble() / med > 0.15) return null
+        return med
     }
 
     data class Summary(
@@ -103,7 +109,7 @@ object Analysis {
     )
 
     /** [all] may reach back to the evening before [from]: that part is used only for the night report. */
-    fun summary(all: List<Sample>, from: Long, to: Long, interval: Long, hotC: Float, now: Long = System.currentTimeMillis()): Summary {
+    fun summary(all: List<Sample>, from: Long, to: Long, interval: Long, hotC: Float, now: Long = System.currentTimeMillis(), designMah: Int? = null): Summary {
         val s = all.filter { it.t in from until to }
         val d = durations(s, minOf(to, now), interval)
         var screen = 0L; var charging = 0L; var logged = 0L; var tempSum = 0.0; var hot = 0L
@@ -129,7 +135,7 @@ object Analysis {
             s.filter { it.plugged && it.currentMa > 0 }.maxOfOrNull { it.watts },
             hot, appStats(s, minOf(to, now), interval).take(8),
             s.mapNotNull { it.cpuTempC }.maxOrNull(), s.mapNotNull { it.gpuTempC }.maxOrNull(),
-            capacityMah(s),
+            capacityMah(s, designMah),
             History.night(all.filter { it.t >= from - 6 * 3_600_000L && it.t < from + 12 * 3_600_000L }, from),
         )
     }

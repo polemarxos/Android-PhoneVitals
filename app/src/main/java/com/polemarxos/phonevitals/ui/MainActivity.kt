@@ -63,16 +63,16 @@ fun App(vm: AppViewModel) {
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { for (m in vm.messages) snack.showSnackbar(m) }
     LaunchedEffect(Unit) { vm.checkForUpdate(manual = false) }
-    BackHandler(enabled = vm.showSettings) { vm.showSettings = false }
+    BackHandler(enabled = vm.showSettings) { if (vm.showDiagnostics) vm.showDiagnostics = false else vm.showSettings = false }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (vm.showSettings) "Settings" else when (vm.tab) {
+                title = { Text(if (vm.showSettings) (if (vm.showDiagnostics) "Diagnostics" else "Settings") else when (vm.tab) {
                     Tab.Monitor -> "PhoneVitals"; Tab.Apps -> "Battery usage"; Tab.Bench -> "Benchmark"
                     Tab.System -> "System"; Tab.Reports -> "Logs"
                 }) },
-                navigationIcon = { if (vm.showSettings) IconButton(onClick = { vm.showSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { if (vm.showSettings) IconButton(onClick = { if (vm.showDiagnostics) vm.showDiagnostics = false else vm.showSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = { if (!vm.showSettings) IconButton(onClick = { vm.showSettings = true }) { Icon(Icons.Filled.Settings, "Settings") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             )
@@ -89,7 +89,7 @@ fun App(vm: AppViewModel) {
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         Column(Modifier.padding(pad)) {
-            if (vm.showSettings) SettingsScreen(vm)
+            if (vm.showSettings) { if (vm.showDiagnostics) DiagnosticsScreen(vm) else SettingsScreen(vm) }
             else when (vm.tab) {
                 Tab.Monitor -> MonitorScreen(vm)
                 Tab.Apps -> AppsScreen(vm)

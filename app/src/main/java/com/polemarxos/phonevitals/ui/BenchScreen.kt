@@ -124,7 +124,8 @@ private fun FullResultView(r: FullResult, prev: FullResult?) {
     LabelRow("Memory", String.format(Locale.US, "%d  (%.1f GB/s)", r.ram, r.ramGbs) + delta(r.ram, prev?.ram))
     LabelRow("Storage", String.format(Locale.US, "%d  (write %.0f, read %.0f MB/s)", r.storage, r.writeMBs, r.readMBs) + delta(r.storage, prev?.storage))
     LabelRow("Battery temp", "${fmt1(r.startTemp)} → ${fmt1(r.endTemp)} °C")
-    Hint("Read speed can be high because Android keeps the test file in memory.")
+    Hint(if (r.readCached) "Read speed is too high: it was read from Android's memory cache (older version, or too few installed apps to read)."
+        else "Read speed is measured on installed apps that weren't used lately, so it comes from flash, not memory.")
 }
 
 @Composable

@@ -25,13 +25,14 @@ object DayLog {
         val first = db.firstSampleTime() ?: return
         val have = db.days().mapTo(HashSet()) { it.first }
         val today = dayStart(now)
+        val design = prefs.designMah.takeIf { it > 0 } ?: com.polemarxos.phonevitals.sysinfo.SystemInfo.designCapacity(db.ctx)
         var d = dayStart(first)
         var guard = 0
         while (d < today && guard++ < 4000) {
             val next = nextDay(d)
             if (d !in have) {
                 val s = db.samples(d - 6 * 3_600_000L, next)
-                if (s.any { it.t >= d }) db.putDay(d, toJson(Analysis.summary(s, d, next, prefs.intervalMin * 60_000L, prefs.hotC.toFloat(), now)))
+                if (s.any { it.t >= d }) db.putDay(d, toJson(Analysis.summary(s, d, next, prefs.intervalMin * 60_000L, prefs.hotC.toFloat(), now, design)))
             }
             d = next
         }

@@ -12,9 +12,9 @@ Temperature and battery log for Android: what heats the phone, battery health an
 
 | Tab | |
 |---|---|
-| **Monitor** | Battery temperature, level, current (mA), power (W), CPU and GPU temperature, CPU clock, thermal state, drain per hour and time left. Graphs of temperature, battery level, current and charging power for 6 h, 24 h, 7 or 30 days. Drag sideways on a graph (or hold a finger on it) to read a value; swiping up and down scrolls. |
+| **Monitor** | Battery temperature, level, current (mA), power (W), CPU and GPU temperature, CPU clock, thermal state, drain per hour, and time left with the screen on and off. Graphs of temperature, battery level, current and charging power for 6 h, 24 h, 7 or 30 days. Drag sideways on a graph (or hold a finger on it) to read a value; swiping up and down scrolls. |
 | **Battery usage** | For each app: battery used while it was on screen (mAh and % of the battery), average current and time on screen; sort by most battery, most time or highest drain. It measures the phone's whole current while the app is in front (screen and background work included). Needs *Usage access*. |
-| **Bench** | Benchmark: CPU one core and all cores, graphics (OpenGL ES at 1080p), memory speed, storage write/read, with history and the change since the last run. Throttling test (5/10/15 min at full load): score and battery/CPU/GPU temperature over time, stability = lowest ÷ best. **Compare phones**: share your result as a code and add codes from PhoneVitals on other phones. |
+| **Bench** | Benchmark: CPU one core and all cores, graphics (OpenGL ES at 1080p), memory speed, storage write (synced to flash) and read (installed apps not used lately, so from flash, not from memory), with history and the change since the last run. Throttling test (5/10/15 min at full load): score and battery/CPU/GPU temperature over time, stability = lowest ÷ best. **Compare phones**: share your result as a code and add codes from PhoneVitals on other phones. |
 | **System** | Battery health (capacity now vs design, health %, charge cycles, charging power, time to full, time left), live clock of each CPU core, all temperature sensors (pick the CPU/GPU one if the automatic choice is wrong), phone, Android/HyperOS, chip, GPU, RAM, storage, display, cameras, network, sensors. |
 | **Logs** | **Days**: every logged day, newest first. A day shows its summary (highest battery, CPU and GPU temperature, screen-on time, drain per hour, charging, time above the hot limit, apps on screen with the battery they used), an **overnight drain** report compared with your usual night, graphs and every reading; arrows go to the day before or after. **Charging**: every charge with start/end %, top speed in watts, hottest temperature and time taken. **Screen time**: per day for 7 or 30 days, compared with the week before, and the most used apps. **Battery wear**: the battery's capacity over weeks and months. Export a day or everything as CSV to **Download/PhoneVitals**. |
 
@@ -26,11 +26,11 @@ Temperature and battery log for Android: what heats the phone, battery health an
 
 **Alerts:** phone too hot (default 42 °C), charging too hot (40 °C), charge limit reached (for example 80%), and the phone staying hot while one app is open (above 40 °C for 10 minutes). All adjustable in Settings.
 
-**Settings:** sample interval (1/2/5/10 min), how long detailed readings are kept (7 days to 1 year; day summaries and charges are kept forever), start at boot, alerts, live overlay, battery design capacity, phone settings shortcuts (battery, autostart, usage access), **back up and restore** everything to a file (for example when moving to a new phone), clear the log, updates.
+**Settings:** sample interval (1/2/5/10 min, plus an overnight wake-up about every 16 min in deep sleep), how long detailed readings are kept (7 days to 1 year; day summaries and charges are kept forever), start at boot, alerts, live overlay, battery design capacity, battery cells (1 or 2) and current unit (automatic, µA or mA), **Diagnostics** (every raw value the app reads, shareable as text), phone settings shortcuts (battery, autostart, usage access), **back up and restore** everything to a file (for example when moving to a new phone), clear the log (day summaries and charges kept unless you choose otherwise), updates.
 
 ## How it saves battery
 
-The logger is a foreground service that sleeps between samples. A sample is a few system calls (well under a millisecond). Samples are kept in memory and written together every 10 minutes; while the screen is off and nothing changes, readings are skipped (one is kept every 15 minutes). Roughly 2 MB of storage per month and well under 1% battery per day. When Android puts the phone into deep sleep, samples are taken less often.
+The logger is a foreground service that sleeps between samples. A sample is a few system calls (well under a millisecond). Samples are kept in memory and written together every 10 minutes; while the screen is off and nothing changes, readings are skipped (one is kept every 15 minutes). Roughly 2 MB of storage per month and well under 1% battery per day. When Android puts the phone into deep sleep, a wake-up that Android allows takes a reading about every 16 minutes.
 
 On Xiaomi (HyperOS/MIUI) allow **Autostart** and set **Battery saver → No restrictions**, otherwise the system stops the logger. The Monitor tab walks you through it.
 
@@ -39,7 +39,9 @@ On Xiaomi (HyperOS/MIUI) allow **Autostart** and set **Battery saver → No rest
 - Android only lets normal apps see which app is in front (Usage access), not exact battery use per app; Battery usage shows the current measured while each app was on screen. For the same reason the overnight report can't name the app that used the battery in the background.
 - Frame rate (FPS) of other apps can't be read without root; the overlay shows the CPU clock instead.
 - CPU and GPU temperature come from the phone's thermal sensors. Limit and trip-point zones (often a fixed 95 °C) are never used; System → Temperature sensors lists every sensor and lets you pick one. Some phones hide them; battery temperature always works.
-- Battery capacity, health and cycle count depend on what the phone exposes; the capacity estimate gets better the longer the app logs.
+- Battery capacity, health and cycle count depend on what the phone exposes; the capacity estimate gets better the longer the app logs. Impossible counter values are rejected, and no estimate is shown while readings disagree.
+- Some Xiaomi phones have two battery cells but report one cell's voltage, which halves the watts; choose 2 cells in Settings if charging power looks half of your charger's.
+- Time on the lock screen is not counted for any app.
 - Temperatures are not split per app: the battery heats and cools over minutes, so the app open at a hot moment is often not the cause.
 - Benchmark scores are PhoneVitals' own units: compare them with PhoneVitals on other phones, not with Geekbench or AnTuTu.
 

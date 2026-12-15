@@ -40,6 +40,9 @@ class LoggerService : Service() {
     private var job: Job? = null
     private val alerts = AlertLogic()
     private val appHeat = com.polemarxos.phonevitals.core.AppHeatLogic()
+    private var lastFlush = System.currentTimeMillis()
+    private var lastClean = 0L
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -59,6 +62,15 @@ class LoggerService : Service() {
         when (intent?.action) {
             ACTION_PAUSE -> { Prefs(this).logging = false; stopSelf(); return START_NOT_STICKY }
             ACTION_SAMPLE_NOW -> { job?.cancel(); job = null }
+            ACTION_WAKE -> {
+                // Woken by the alarm in deep sleep: keep the CPU awake until this sample is taken.
+                try {
+                    val wl = wakeLock ?: getSystemService(android.os.PowerManager::class.java)
+                        .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "PhoneVitals:sample").also { it.setReferenceCounted(false); wakeLock = it }
+                    wl.acquire(20_000L)
+                } catch (_: Exception) {}
+                job?.cancel(); job = null
+            }
         }
         if (!running) return START_NOT_STICKY
         if (job?.isActive != true) job = scope.launch { loop() }
@@ -68,8 +80,6 @@ class LoggerService : Service() {
     private suspend fun loop() {
         val prefs = Prefs(this)
         val sampler = Sampler(this)
-        var lastFlush = System.currentTimeMillis()
-        var lastClean = 0L
         while (scope.isActive) {
             val now = System.currentTimeMillis()
             val s = try { sampler.read(now) } catch (_: Exception) { null }
@@ -94,12 +104,39 @@ class LoggerService : Service() {
                 } catch (_: Exception) {}
                 lastClean = now
             }
+            scheduleWake(prefs)
+            try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
             delay(prefs.intervalMin * 60_000L)
         }
     }
 
+    /**
+     * In deep sleep Android stops the timer above. An alarm that is allowed while idle (Android lets it fire about every
+     * 9–15 minutes at most) wakes the logger for one sample, so nights have no hour-long gaps. Each sample moves the
+     * alarm later, so it only fires when the timer didn't.
+     */
+    private fun scheduleWake(prefs: Prefs) {
+        try {
+            val am = getSystemService(android.app.AlarmManager::class.java) ?: return
+            val pi = PendingIntent.getService(this, 4, Intent(this, LoggerService::class.java).setAction(ACTION_WAKE),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val delayMs = maxOf(prefs.intervalMin * 60_000L + 60_000L, WAKE_MS)
+            am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, android.os.SystemClock.elapsedRealtime() + delayMs, pi)
+        } catch (_: Exception) {}
+    }
+
+    private fun cancelWake() {
+        try {
+            val pi = PendingIntent.getService(this, 4, Intent(this, LoggerService::class.java).setAction(ACTION_WAKE),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE) ?: return
+            getSystemService(android.app.AlarmManager::class.java)?.cancel(pi)
+        } catch (_: Exception) {}
+    }
+
     override fun onDestroy() {
         running = false
+        cancelWake()
+        try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
         scope.cancel()
         flush(Db.get(this))
         super.onDestroy()
@@ -131,6 +168,9 @@ class LoggerService : Service() {
     companion object {
         const val ACTION_PAUSE = "com.polemarxos.phonevitals.PAUSE"
         const val ACTION_SAMPLE_NOW = "com.polemarxos.phonevitals.SAMPLE_NOW"
+        const val ACTION_WAKE = "com.polemarxos.phonevitals.WAKE"
+        /** Deep-sleep wake-up: just over the 15-minute keep-alive (so the reading is stored), well under the 30-minute gap limit. */
+        const val WAKE_MS = 16 * 60_000L
         const val FLUSH_MS = 10 * 60_000L
 
         @Volatile var running = false; private set

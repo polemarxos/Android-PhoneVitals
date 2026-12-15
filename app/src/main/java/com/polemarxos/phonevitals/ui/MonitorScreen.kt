@@ -90,11 +90,7 @@ private fun NowCard(vm: AppViewModel) {
         }
         vm.cpuLoad?.let { Hint("CPU clock: $it% of its range") }
         if (n.cpuTempC == null && n.gpuTempC == null) Hint("This phone hides its CPU and GPU sensors from apps. See System → Temperature sensors.")
-        val rate = vm.drainRate
-        if (!n.plugged && rate != null) {
-            val left = Analysis.hoursLeft(n.level, rate)
-            Hint(String.format(Locale.US, "Using %.1f%% per hour lately", rate) + (left?.let { " · about ${durationText((it * 3_600_000).toLong())} left" } ?: ""))
-        }
+        if (!n.plugged) TimeLeft(n.level, vm.drainOn, vm.drainOff)
     }
 }
 
@@ -148,4 +144,15 @@ private fun Step(title: String, hint: String, done: Boolean, onClick: () -> Unit
         }
         if (!done) TextButton(onClick = onClick) { Text("Open") }
     }
+}
+
+/** Time left at the drain measured over the last 3 days, separately for screen on and screen off. */
+@Composable
+fun TimeLeft(level: Int, on: Float?, off: Float?) {
+    if (on == null && off == null) { Hint("Time left: needs a few hours of logging off the charger."); return }
+    val parts = buildList {
+        on?.let { r -> add("Screen on " + String.format(Locale.US, "%.1f%%/h", r) + (Analysis.hoursLeft(level, r)?.let { " → ${durationText((it * 3_600_000).toLong())} left" } ?: "")) }
+        off?.let { r -> add("screen off " + String.format(Locale.US, "%.1f%%/h", r) + (Analysis.hoursLeft(level, r)?.let { " → ${durationText((it * 3_600_000).toLong())}" } ?: "")) }
+    }
+    Hint(parts.joinToString(" · "))
 }

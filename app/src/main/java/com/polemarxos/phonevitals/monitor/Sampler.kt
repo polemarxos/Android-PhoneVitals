@@ -19,9 +19,11 @@ class Sampler(context: Context) {
     private val usage = ctx.getSystemService(UsageStatsManager::class.java)
     private var lastApp: String? = null
 
+    private val keyguard = ctx.getSystemService(android.app.KeyguardManager::class.java)
+    private val prefs = com.polemarxos.phonevitals.data.Prefs(ctx)
+
     init {
-        val p = com.polemarxos.phonevitals.data.Prefs(ctx)
-        Thermal.cpuOverride = p.cpuSensor; Thermal.gpuOverride = p.gpuSensor
+        Thermal.cpuOverride = prefs.cpuSensor; Thermal.gpuOverride = prefs.gpuSensor
     }
     private var eventsUntil = 0L
 
@@ -30,22 +32,36 @@ class Sampler(context: Context) {
         val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100)?.takeIf { it > 0 } ?: 100
         val level = ((i?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0) * 100 / scale).coerceIn(0, 100)
         val temp = (i?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
-        val volt = Battery.normalizeVoltage(i?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0)
+        val volt = Battery.normalizeVoltage(i?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0) * prefs.cells
         val plug = i?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
         val status = i?.getIntExtra(BatteryManager.EXTRA_STATUS, 0) ?: 0
         val raw = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
         val cc = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)?.takeIf { it > 0 && it != Long.MIN_VALUE } ?: 0L
         val screen = pm?.isInteractive ?: true
+        // On the lock screen no app is in use, even though the last one is still "resumed".
+        val locked = keyguard?.isKeyguardLocked ?: false
         val temps = try { Thermal.temps() } catch (_: Exception) { Thermal.Temps(null, null) }
         return Sample(
             t = now, level = level, tempC = temp, voltageMv = volt,
-            currentMa = Battery.normalizeCurrent(raw, plug != 0, status),
+            currentMa = Battery.normalizeCurrent(raw, plug != 0, status, unit(raw, plug != 0)),
             plugged = plug != 0, plugType = plug,
             thermal = pm?.currentThermalStatus ?: 0,
             screenOn = screen, cpuTempC = temps.cpu, chargeUah = cc,
-            app = if (screen && withApp) foregroundApp(now) else null,
+            app = if (screen && withApp) foregroundApp(now).takeIf { !locked } else null,
             gpuTempC = temps.gpu,
         )
+    }
+
+    /**
+     * Learns the unit from readings off the charger (on the charger a full battery can read almost 0).
+     * A µA proof (20 000 or more) always wins; mA is only taken while nothing is known yet.
+     */
+    private fun unit(raw: Int, plugged: Boolean): Battery.CurrentUnit {
+        if (!prefs.currentUnitManual && !plugged) Battery.detectUnit(raw)?.let { u ->
+            if (u == Battery.CurrentUnit.MicroAmps && prefs.currentUnit != 1) prefs.currentUnit = 1
+            if (u == Battery.CurrentUnit.MilliAmps && prefs.currentUnit == 0) prefs.currentUnit = 2
+        }
+        return if (prefs.currentUnit == 2) Battery.CurrentUnit.MilliAmps else Battery.CurrentUnit.MicroAmps
     }
 
     /** The app in front, from Usage Access; null without that permission. */

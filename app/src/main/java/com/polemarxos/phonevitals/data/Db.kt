@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.polemarxos.phonevitals.core.Sample
 
 /** The log (one small row per stored sample) and the benchmark results. */
-class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vitals.db", null, 4) {
+class Db private constructor(val ctx: Context) : SQLiteOpenHelper(ctx, "vitals.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -27,6 +27,12 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vita
         }
         if (oldVersion < 3) db.execSQL(DAYS)
         if (oldVersion < 4) db.execSQL(CHARGES)
+        if (oldVersion < 5) {
+            // Up to 1.3.0 a µA reading under 20 000 (an idle phone drawing under 20 mA) was taken as mA, giving 1–20 A
+            // with the screen off. Put those back to mA, and rebuild the day summaries from the corrected readings.
+            db.execSQL("UPDATE samples SET cur = cur / 1000 WHERE screen = 0 AND plugged = 0 AND ABS(cur) >= 1000 AND ABS(cur) < 20000")
+            db.execSQL("DELETE FROM days")
+        }
     }
 
     fun insert(samples: List<Sample>) {

@@ -86,6 +86,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { refreshNow() }
     }
     private var visible = false
+    private var widgetAt = 0L
     private var ticker: Job? = null
 
     fun setVisible(v: Boolean) {
@@ -112,6 +113,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = try { sampler.read(withApp = false) } catch (_: Exception) { null }
         val c = Cpu.coreInfo()
         val z = if (tab == Tab.System) try { Thermal.readAll() } catch (_: Exception) { emptyList() } else null
+        if (s != null && !LoggerService.running && System.currentTimeMillis() - widgetAt > 60_000L) {
+            widgetAt = System.currentTimeMillis()
+            try { com.polemarxos.phonevitals.monitor.Widget.update(ctx, s) } catch (_: Exception) {}
+        }
         withContext(Dispatchers.Main) {
             now = s; cores = c; cpuLoad = Cpu.clockLoad(c)
             if (z != null) sensors = z
@@ -140,6 +145,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var samplesTo by mutableStateOf(0L); private set
     var appStats by mutableStateOf<List<Analysis.AppStat>>(emptyList()); private set
     var drainRate by mutableStateOf<Float?>(null); private set
+    /** Battery %/hour over the last 3 days, with the screen on and with it off. */
+    var drainOn by mutableStateOf<Float?>(null); private set
+    var drainOff by mutableStateOf<Float?>(null); private set
     var storedCount by mutableStateOf(0L); private set
     /** Battery capacity (mAh) for turning mAh into % in Battery usage. */
     var capacityMah by mutableStateOf<Int?>(null)
@@ -176,8 +184,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Quad(s, Analysis.appStats(s, to, interval), Analysis.drainPerHour(recent), db.count())
         }
         samples = s; samplesFrom = from; samplesTo = to; appStats = stats; drainRate = rate; storedCount = count
+        val (on, off) = withContext(Dispatchers.IO) {
+            val r = load(to - 3 * 86_400_000L, to + 1)
+            Analysis.drainPerHour(r, 20 * 60_000L, screen = true) to Analysis.drainPerHour(r, 60 * 60_000L, screen = false)
+        }
+        drainOn = on; drainOff = off
         if (capacityMah == null) capacityMah = withContext(Dispatchers.IO) {
-            Analysis.capacityMah(s) ?: prefs.designMah.takeIf { it > 0 } ?: SystemInfo.designCapacity(ctx)
+            val design = prefs.designMah.takeIf { it > 0 } ?: SystemInfo.designCapacity(ctx)
+            Analysis.capacityMah(s, design) ?: design
         }
         if (tab == Tab.Reports) { if (openDay == null) loadDays() else if (openDay == DayLog.dayStart(to)) loadReport() }
     }
@@ -307,7 +321,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val (i, b) = withContext(Dispatchers.IO) {
                 val now = System.currentTimeMillis()
-                val est = Analysis.capacityMah(load(now - 14 * 86_400_000L, now + 1))
+                val est = Analysis.capacityMah(load(now - 14 * 86_400_000L, now + 1), prefs.designMah.takeIf { it > 0 } ?: SystemInfo.designCapacity(ctx))
                 SystemInfo.all(ctx) to SystemInfo.battery(ctx, est, prefs.designMah)
             }
             info = i; battery = b
@@ -432,9 +446,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(block: Prefs.() -> Unit) { prefs.block(); changed() }
 
-    fun clearLog() {
+    fun clearLog(summariesToo: Boolean) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { db.clearSamples(); db.clearDays() }
+            withContext(Dispatchers.IO) {
+                // Keep the day summaries and charges unless asked: save today's and every finished day first.
+                if (!summariesToo) { LoggerService.flush(db); DayLog.archive(db, prefs); DayLog.archiveCharges(db) }
+                db.clearSamples()
+                if (summariesToo) db.clearDays()
+            }
             say("Log cleared")
             reload()
         }
@@ -519,6 +538,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPreviewOthers(o: List<OtherPhone>) { others = o.mapIndexed { i, x -> i.toLong() to x } }
+
+    // ---------------- Diagnostics ----------------
+    var showDiagnostics by mutableStateOf(false)
+    var diagnostics by mutableStateOf<List<InfoSection>>(emptyList()); private set
+
+    fun loadDiagnostics() {
+        if (previewOnly) return
+        viewModelScope.launch { diagnostics = withContext(Dispatchers.IO) { com.polemarxos.phonevitals.sysinfo.Diagnostics.collect(ctx) } }
+    }
+
+    fun setUnit(code: Int) {
+        // 0 = automatic (learn again), 1 = µA, 2 = mA
+        prefs.currentUnitManual = code != 0; prefs.currentUnit = code; changed()
+        if (LoggerService.running) LoggerService.sampleNow(ctx)
+    }
 
     // ---------------- Updates ----------------
     var update by mutableStateOf<Updater.Update?>(null)

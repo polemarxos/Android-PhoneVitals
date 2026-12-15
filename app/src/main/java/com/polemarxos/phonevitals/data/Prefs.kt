@@ -34,6 +34,13 @@ class Prefs(context: Context) {
     var overlayX: Int get() = i("overlayX", 24); set(v) = setI("overlayX", v)
     var overlayY: Int get() = i("overlayY", 160); set(v) = setI("overlayY", v)
 
+    /** Battery cells in series that Android reports as one (some Xiaomi phones): voltage, and so watts, × this. */
+    var cells: Int get() = i("cells", 1).coerceIn(1, 2); set(v) = setI("cells", v)
+    /** Unit of the phone's current: 0 = not known yet, 1 = µA, 2 = mA (learned from readings, or set by hand). */
+    var currentUnit: Int get() = i("currentUnit", 0); set(v) = setI("currentUnit", v)
+    /** The unit was chosen by hand in Settings (never changed by detection). */
+    var currentUnitManual: Boolean get() = b("currentUnitManual", false); set(v) = setB("currentUnitManual", v)
+
     var checkUpdates: Boolean get() = b("checkUpdates", true); set(v) = setB("checkUpdates", v)
     /** Battery design capacity typed by the user; 0 = use the value Android knows. */
     var designMah: Int get() = i("designMah", 0); set(v) = setI("designMah", v)
