@@ -20,6 +20,7 @@ data class Sample(
     val cpuTempC: Float?,
     val chargeUah: Long,
     val app: String?,
+    val gpuTempC: Float? = null,
 ) {
     /** Power into (+) or out of (−) the battery, in watts. */
     val watts: Float get() = voltageMv / 1000f * currentMa / 1000f

@@ -58,7 +58,7 @@ class Screens {
             val temp = 29.0 + (if (game) 13.5 * (1 - kotlin.math.exp(-(h - 13) * 4)) else 0.0) + (if (plugged && level < 95) 5.0 else 0.0) +
                 (if (screen) 2.0 else 0.0) + sin(i / 37.0 * PI) * 0.6
             Sample(t, level.toInt(), temp.toFloat(), 4100 + (level * 3).toInt(), cur, plugged, if (plugged) 1 else 0,
-                if (temp > 41) 2 else if (temp > 38) 1 else 0, screen, (temp + if (game) 18 else 6).toFloat(), (level * 50_000).toLong(), app)
+                if (temp > 41) 2 else if (temp > 38) 1 else 0, screen, (temp + if (game) 18 else 6).toFloat(), (level * 50_000).toLong(), app, (temp + if (game) 14 else 3).toFloat())
         }
     }
 
@@ -84,7 +84,7 @@ class Screens {
     private fun monitor(vm: AppViewModel) {
         val s = day(System.currentTimeMillis())
         vm.tab = Tab.Monitor
-        vm.setPreviewData(s, s.last().copy(tempC = 33.4f, level = 71, currentMa = -412, screenOn = true))
+        vm.setPreviewData(s, s.last().copy(tempC = 33.4f, level = 71, currentMa = -412, screenOn = true, cpuTempC = 41.6f, gpuTempC = 37.2f))
     }
 
     private fun apps(vm: AppViewModel) {
@@ -131,6 +131,23 @@ class Screens {
     @Test fun b3_bench() = shoot("build/layout/bench.png", 1.3f) { bench(it) }
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
     @Test fun b4_system() = shoot("build/layout/system.png", 1.3f) { system(it) }
+    private fun logs(vm: AppViewModel, open: Boolean) {
+        vm.tab = Tab.Reports
+        val s = day(System.currentTimeMillis())
+        val start = com.polemarxos.phonevitals.data.DayLog.dayStart(s.first().t)
+        val today = com.polemarxos.phonevitals.data.DayLog.dayStart(System.currentTimeMillis())
+        val sum = com.polemarxos.phonevitals.core.Analysis.summary(s, start, start + 86_400_000L, 60_000L, 42f)
+        vm.setPreviewDays(listOf(AppViewModel.DayRow(today, sum, true), AppViewModel.DayRow(start, sum, true), AppViewModel.DayRow(start - 86_400_000L, sum, false)))
+        if (open) vm.setPreviewReport(s, start, start + 86_400_000L)
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b6_logs() = shoot("build/layout/logs.png", 1.3f) { logs(it, false) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b7_day() = shoot("build/layout/day.png", 1.3f) { logs(it, true) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b8_sensors() = shoot("build/layout/system.png", 1.3f) { system(it) }
+
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
     @Test fun b5_settings() = shoot("build/layout/settings.png", 1.3f) { it.showSettings = true }
 }

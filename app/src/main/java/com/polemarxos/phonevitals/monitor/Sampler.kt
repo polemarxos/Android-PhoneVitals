@@ -18,6 +18,11 @@ class Sampler(context: Context) {
     private val pm = ctx.getSystemService(PowerManager::class.java)
     private val usage = ctx.getSystemService(UsageStatsManager::class.java)
     private var lastApp: String? = null
+
+    init {
+        val p = com.polemarxos.phonevitals.data.Prefs(ctx)
+        Thermal.cpuOverride = p.cpuSensor; Thermal.gpuOverride = p.gpuSensor
+    }
     private var eventsUntil = 0L
 
     fun read(now: Long = System.currentTimeMillis(), withApp: Boolean = true): Sample {
@@ -31,13 +36,15 @@ class Sampler(context: Context) {
         val raw = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
         val cc = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)?.takeIf { it > 0 && it != Long.MIN_VALUE } ?: 0L
         val screen = pm?.isInteractive ?: true
+        val temps = try { Thermal.temps() } catch (_: Exception) { Thermal.Temps(null, null) }
         return Sample(
             t = now, level = level, tempC = temp, voltageMv = volt,
             currentMa = Battery.normalizeCurrent(raw, plug != 0, status),
             plugged = plug != 0, plugType = plug,
             thermal = pm?.currentThermalStatus ?: 0,
-            screenOn = screen, cpuTempC = Cpu.temperature(), chargeUah = cc,
+            screenOn = screen, cpuTempC = temps.cpu, chargeUah = cc,
             app = if (screen && withApp) foregroundApp(now) else null,
+            gpuTempC = temps.gpu,
         )
     }
 
@@ -59,30 +66,9 @@ class Sampler(context: Context) {
     }
 }
 
-/** CPU temperature and clocks from /sys. Phones may hide these; then the values are null. */
+/** CPU clocks from /sys. Phones may hide these; then the values are null. */
 object Cpu {
-    private var tempFiles: List<File>? = null
-
     private fun read(f: File): Long? = try { f.readText().trim().toLongOrNull() } catch (_: Exception) { null }
-
-    private fun findTempFiles(): List<File> {
-        val zones = File("/sys/class/thermal").listFiles { f -> f.name.startsWith("thermal_zone") } ?: return emptyList()
-        return zones.mapNotNull { z ->
-            val type = try { File(z, "type").readText().trim().lowercase() } catch (_: Exception) { return@mapNotNull null }
-            val cpuish = type.startsWith("cpu") || type.contains("cpu-") || type.contains("cpuss") || type.contains("tsens_tz_sensor") ||
-                type == "soc_thermal" || type.contains("apc") || type.contains("cluster")
-            val f = File(z, "temp")
-            if (cpuish && read(f) != null) f else null
-        }
-    }
-
-    /** Hottest readable CPU sensor in °C, or null when the phone hides them. */
-    fun temperature(): Float? {
-        val files = tempFiles ?: findTempFiles().also { tempFiles = it }
-        if (files.isEmpty()) return null
-        val v = files.mapNotNull { read(it) }.map { if (it > 1000) it / 1000f else it.toFloat() }.filter { it in 1f..150f }
-        return v.maxOrNull()
-    }
 
     val cores: Int get() = Runtime.getRuntime().availableProcessors()
 

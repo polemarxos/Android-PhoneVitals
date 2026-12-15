@@ -83,7 +83,11 @@ class LoggerService : Service() {
             }
             if (now - lastFlush >= FLUSH_MS || synchronized(pending) { pending.size } >= 120) { flush(db); lastFlush = now }
             if (now - lastClean >= 6 * 3_600_000L) {
-                try { db.deleteOlder(now - prefs.retentionDays * 86_400_000L) } catch (_: Exception) {}
+                try {
+                    flush(db)
+                    com.polemarxos.phonevitals.data.DayLog.archive(db, prefs, now)
+                    db.deleteOlder(now - prefs.retentionDays * 86_400_000L)
+                } catch (_: Exception) {}
                 lastClean = now
             }
             delay(prefs.intervalMin * 60_000L)
@@ -100,13 +104,18 @@ class LoggerService : Service() {
     private fun notification(s: Sample?): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val pause = PendingIntent.getService(this, 1, Intent(this, LoggerService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE)
+        val title = if (s == null) "Logging phone vitals" else buildString {
+            append(String.format(Locale.US, "Battery %.1f °C", s.tempC))
+            s.cpuTempC?.let { append(String.format(Locale.US, " · CPU %.0f °C", it)) }
+            s.gpuTempC?.let { append(String.format(Locale.US, " · GPU %.0f °C", it)) }
+        }
         val text = if (s == null) "Starting…" else String.format(
-            Locale.US, "%.1f °C · %d%% · %+d mA · %.1f W%s", s.tempC, s.level, s.currentMa, s.watts,
+            Locale.US, "%d%% · %+d mA · %.1f W%s", s.level, s.currentMa, s.watts,
             if (s.thermal > 0) " · " + Battery.thermalName(s.thermal) else ""
         )
         return NotificationCompat.Builder(this, Notifications.LOGGER_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Logging phone vitals")
+            .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setContentIntent(open)

@@ -1,8 +1,8 @@
 package com.polemarxos.phonevitals.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -88,20 +87,18 @@ fun LineChart(
             }
         }
         Canvas(
-            Modifier.fillMaxWidth().height(height).pointerInput(from, to) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    touchX = down.position.x
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        val c = e.changes.firstOrNull() ?: break
-                        if (!c.pressed) break
-                        touchX = c.position.x
-                        if (c.positionChange() != Offset.Zero) c.consume()
-                    }
-                    touchX = null
+            // Only sideways drags (and a finger held still) read values; up/down swipes scroll the page.
+            Modifier.fillMaxWidth().height(height)
+                .pointerInput(from, to) {
+                    detectTapGestures(onPress = { o -> touchX = o.x; tryAwaitRelease(); touchX = null })
                 }
-            }
+                .pointerInput(from, to) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> touchX = o.x },
+                        onDragEnd = { touchX = null },
+                        onDragCancel = { touchX = null },
+                    ) { c, _ -> touchX = c.position.x; c.consume() }
+                }
         ) {
             val left = 40.dp.toPx(); val bottom = 16.dp.toPx(); val top = 4.dp.toPx()
             val w = size.width - left; val h = size.height - bottom - top

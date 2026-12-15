@@ -28,6 +28,7 @@ import com.polemarxos.phonevitals.bench.FullResult
 import com.polemarxos.phonevitals.bench.ThrottleResult
 import com.polemarxos.phonevitals.core.Battery
 import com.polemarxos.phonevitals.core.BenchMath
+import com.polemarxos.phonevitals.core.ThermalRules
 import java.util.Locale
 
 @Composable
@@ -47,7 +48,8 @@ fun BenchScreen(vm: AppViewModel) {
                 val live = vm.liveThrottle
                 if (live.isNotEmpty()) {
                     val last = live.last()
-                    Hint("Score ${last.score} · ${fmt1(last.tempC)} °C · ${Battery.thermalName(last.thermal)}")
+                    Hint("Score ${last.score} · battery ${fmt1(last.tempC)} °C" + (last.cpuTempC?.let { " · CPU ${fmt1(it)} °C" } ?: "") +
+                        (last.gpuTempC?.let { " · GPU ${fmt1(it)} °C" } ?: "") + " · ${Battery.thermalName(last.thermal)}")
                     ThrottleCharts(live, vm.throttleMinutes)
                 }
                 OutlinedButton(onClick = { vm.cancelBench() }) { Text("Stop") }
@@ -141,7 +143,11 @@ private fun ThrottleCharts(points: List<BenchMath.ThrottlePoint>, minutes: Int) 
     val temps = buildList {
         add(Series("Battery °C", points.map { it.sec * 1000L to it.tempC }, Orange))
         val cpu = points.mapNotNull { p -> p.cpuTempC?.let { p.sec * 1000L to it } }
-        if (cpu.isNotEmpty()) add(Series("CPU °C", cpu, Red))
+        // 1.0.x saved a fixed limit value (e.g. 95 °C) as the CPU temperature: don't show a flat line like that.
+        val fake = cpu.isNotEmpty() && cpu.all { it.second == cpu[0].second } && ThermalRules.isSuspect(cpu[0].second)
+        if (cpu.isNotEmpty() && !fake) add(Series("CPU °C", cpu, Red))
+        val gpu = points.mapNotNull { p -> p.gpuTempC?.let { p.sec * 1000L to it } }
+        if (gpu.isNotEmpty()) add(Series("GPU °C", gpu, Violet))
     }
     LineChart(temps, from, to, { "${it.toInt()}°" }, xLabel = sec, height = 120.dp)
 }

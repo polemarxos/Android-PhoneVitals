@@ -4,11 +4,11 @@ Temperature and battery log for Android: what heats the phone, battery health, s
 
 | Tab | What it does |
 |---|---|
-| **Monitor** | Battery temperature, level, current (mA), power (W), CPU temperature and clock, thermal state. Graphs for 6 h, 24 h, 7 or 30 days; touch a graph to read a value. |
+| **Monitor** | Battery temperature, level, current (mA), power (W), CPU and GPU temperature, CPU clock, thermal state. Graphs for 6 h, 24 h, 7 or 30 days; drag sideways on a graph (or hold a finger on it) to read a value. |
 | **Apps** | Average and highest temperature and battery drain while each app was on screen. Sort by hottest, most used or most drain. Needs *Usage access*. |
 | **Bench** | Benchmark: CPU one core and all cores, graphics (OpenGL ES, 1080p), memory copy speed, storage write/read. Throttling test: full load for 5/10/15 min, graphs of score and temperature, stability = lowest ÷ best. Results are kept for comparison. |
-| **System** | Battery health (capacity now vs design, cycles, charger power, time to full, time left), live CPU clocks per core, phone, Android/HyperOS, chip, GPU, RAM, storage, display, cameras, network, sensors. |
-| **Reports** | Each day: hottest moment and the app on screen, screen-on time, drain per hour, charging, time above the hot limit, most used apps. Export a day or everything as CSV to **Download/PhoneVitals**. |
+| **System** | Battery health (capacity now vs design, cycles, charger power, time to full, time left), live CPU clocks per core, all temperature sensors (pick the CPU/GPU one), phone, Android/HyperOS, chip, GPU, RAM, storage, display, cameras, network, sensors. |
+| **Logs** | Every logged day, newest first. A day shows its summary (hottest moment and the app on screen, hottest CPU/GPU, screen-on time, drain per hour, charging, time above the hot limit, most used apps), graphs and every reading. Day summaries are kept forever; detailed readings as long as set in Settings. Export a day or everything as CSV to **Download/PhoneVitals**. |
 
 **Settings:** sample interval (1/2/5/10 min), how long to keep data (7–365 days), start at boot, alerts (too hot, charging too hot, charge limit such as 80%), live overlay over other apps, battery design capacity.
 
@@ -22,7 +22,8 @@ On Xiaomi (HyperOS/MIUI) allow **Autostart** and set **Battery saver → No rest
 
 - Android only lets normal apps see which app is in front (Usage access), not exact battery use per app; the Apps tab shows temperature and current while each app was on screen.
 - Frame rate (FPS) of other apps can't be read without root; the overlay shows the CPU clock instead.
-- CPU temperature and some battery values (cycle count, design capacity) depend on what the phone exposes.
+- CPU and GPU temperature come from the phone's thermal sensors. Limit/trip-point zones (often a fixed 95 °C) are skipped; System → Temperature sensors lists them all and lets you pick one. Some phones hide them; battery temperature always works.
+- Some battery values (cycle count, design capacity) depend on what the phone exposes.
 
 ## Download
 

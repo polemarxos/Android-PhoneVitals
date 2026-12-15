@@ -1,5 +1,15 @@
 # Changes
 
+## 1.1.0
+- Fixed: the CPU temperature always showed 95 °C. The app read a limit (a trip point the phone uses for throttling) instead of a sensor. Limits are now recognised and never used; CPU values logged by 1.0.x are removed.
+- New: GPU temperature in the Monitor tab, the temperature graph, the System tab, the throttling test and the live overlay.
+- New: CPU and GPU temperature in the logging notification.
+- New: System → Temperature sensors lists every sensor the phone shows apps, with its value; tap one to use it for the CPU or GPU if the automatic choice is wrong.
+- CSV export has a GPU temperature column.
+- New: the Reports tab is now **Logs**: a list of every logged day. Tap a day for its summary, graphs and every reading; arrows go to the day before or after. A summary of each day is kept forever, even after its detailed readings are deleted.
+- Fixed: the page couldn't be scrolled when the swipe started on a graph. Graphs now only react to sideways drags or a finger held still; up and down swipes scroll.
+- Graphs zoom to the data there is until the log covers the whole chosen range (no more dots at the right edge on the first day).
+
 ## 1.0.2
 - Fixed: the "Health" label in Battery health was cut off on narrow phones with large text.
 

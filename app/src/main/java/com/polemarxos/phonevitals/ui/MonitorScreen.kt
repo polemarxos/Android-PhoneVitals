@@ -40,13 +40,17 @@ fun MonitorScreen(vm: AppViewModel) {
         LoggerCard(vm)
         Choice(null, Range.entries, vm.range, { it.label }) { vm.selectRange(it) }
         val s = vm.samples
-        val from = vm.samplesFrom; val to = vm.samplesTo
-        val xl: (Long) -> String = if (vm.range.ms > 86_400_000L) ::dateTimeText else ::timeText
+        val to = vm.samplesTo
+        // Until the log covers the whole range, zoom to the data there is (at least 30 minutes wide).
+        val from = s.firstOrNull()?.let { maxOf(vm.samplesFrom, minOf(it.t - 60_000L, to - 30 * 60_000L)) } ?: vm.samplesFrom
+        val xl: (Long) -> String = if (to - from > 86_400_000L) ::dateTimeText else ::timeText
         Section("Temperature") {
             val series = buildList {
                 add(Series("Battery", s.map { it.t to it.tempC }, Orange))
                 val cpu = s.mapNotNull { x -> x.cpuTempC?.let { x.t to it } }
                 if (cpu.isNotEmpty()) add(Series("CPU", cpu, Red))
+                val gpu = s.mapNotNull { x -> x.gpuTempC?.let { x.t to it } }
+                if (gpu.isNotEmpty()) add(Series("GPU", gpu, Violet))
             }
             LineChart(series, from, to, { "${it.toInt()}°" }, xLabel = xl)
             if (s.isNotEmpty()) {
@@ -80,10 +84,12 @@ private fun NowCard(vm: AppViewModel) {
             BigValue(String.format(Locale.US, "%+d mA", n.currentMa), String.format(Locale.US, "%.1f W", abs(n.watts)), Sky, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigValue(n.cpuTempC?.let { "${fmt1(it)} °C" } ?: "–", "CPU temp", n.cpuTempC?.let { tempColor(it, hot + 30) } ?: MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
-            BigValue(vm.cpuLoad?.let { "$it%" } ?: "–", "CPU clock", Violet, Modifier.weight(1f))
+            BigValue(n.cpuTempC?.let { "${fmt1(it)} °C" } ?: "–", "CPU temp", n.cpuTempC?.let { tempColor(it, hot + 33) } ?: MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+            BigValue(n.gpuTempC?.let { "${fmt1(it)} °C" } ?: "–", "GPU temp", n.gpuTempC?.let { tempColor(it, hot + 33) } ?: MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
             BigValue(Battery.thermalName(n.thermal), "Thermal state", if (n.thermal >= 2) Red else if (n.thermal == 1) Amber else Green, Modifier.weight(1f))
         }
+        vm.cpuLoad?.let { Hint("CPU clock: $it% of its range") }
+        if (n.cpuTempC == null && n.gpuTempC == null) Hint("This phone hides its CPU and GPU sensors from apps. See System → Temperature sensors.")
         val rate = vm.drainRate
         if (!n.plugged && rate != null) {
             val left = Analysis.hoursLeft(n.level, rate)

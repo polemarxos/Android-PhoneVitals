@@ -19,12 +19,14 @@ import com.polemarxos.phonevitals.core.BenchMath
 import com.polemarxos.phonevitals.core.Csv
 import com.polemarxos.phonevitals.core.Sample
 import com.polemarxos.phonevitals.data.Db
+import com.polemarxos.phonevitals.data.DayLog
 import com.polemarxos.phonevitals.data.Prefs
 import com.polemarxos.phonevitals.monitor.Cpu
 import com.polemarxos.phonevitals.monitor.LoggerService
 import com.polemarxos.phonevitals.monitor.OverlayService
 import com.polemarxos.phonevitals.monitor.Permissions
 import com.polemarxos.phonevitals.monitor.Sampler
+import com.polemarxos.phonevitals.monitor.Thermal
 import com.polemarxos.phonevitals.sysinfo.InfoSection
 import com.polemarxos.phonevitals.sysinfo.SystemInfo
 import com.polemarxos.phonevitals.update.Updater
@@ -70,6 +72,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var loggerRunning by mutableStateOf(false); private set
     var overlayRunning by mutableStateOf(false); private set
     var perms by mutableStateOf(PermState()); private set
+    var sensors by mutableStateOf<List<Thermal.Reading>>(emptyList()); private set
+
+    /** Uses the zone type [type] for the CPU (or GPU) temperature; "" = automatic. */
+    fun chooseSensor(gpu: Boolean, type: String) {
+        if (gpu) { prefs.gpuSensor = type; Thermal.gpuOverride = type } else { prefs.cpuSensor = type; Thermal.cpuOverride = type }
+        changed()
+        viewModelScope.launch { refreshNow() }
+    }
     private var visible = false
     private var ticker: Job? = null
 
@@ -96,8 +106,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun refreshNow() = withContext(Dispatchers.IO) {
         val s = try { sampler.read(withApp = false) } catch (_: Exception) { null }
         val c = Cpu.coreInfo()
+        val z = if (tab == Tab.System) try { Thermal.readAll() } catch (_: Exception) { emptyList() } else null
         withContext(Dispatchers.Main) {
             now = s; cores = c; cpuLoad = Cpu.clockLoad(c)
+            if (z != null) sensors = z
             loggerRunning = LoggerService.running; overlayRunning = OverlayService.running
         }
     }
@@ -157,48 +169,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Quad(s, Analysis.appStats(s, to, interval), Analysis.drainPerHour(recent), db.count())
         }
         samples = s; samplesFrom = from; samplesTo = to; appStats = stats; drainRate = rate; storedCount = count
-        if (tab == Tab.Reports) loadReport()
+        if (tab == Tab.Reports) { if (openDay == null) loadDays() else if (openDay == DayLog.dayStart(to)) loadReport() }
     }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
-    // ---------------- Reports ----------------
-    var reportDay by mutableIntStateOf(0); private set
+    // ---------------- Logs (one entry per day) ----------------
+    data class DayRow(val start: Long, val summary: Analysis.Summary?, val detailed: Boolean)
+
+    var days by mutableStateOf<List<DayRow>>(emptyList()); private set
+    /** The day open in the Logs tab (local midnight), or null for the list of days. */
+    var openDay by mutableStateOf<Long?>(null)
     var report by mutableStateOf<Analysis.Summary?>(null); private set
     var reportSamples by mutableStateOf<List<Sample>>(emptyList()); private set
+    var reportDetailed by mutableStateOf(true); private set
 
-    fun dayStart(offset: Int): Long = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        add(Calendar.DAY_OF_YEAR, -offset)
-    }.timeInMillis
+    fun dayEnd(start: Long): Long = DayLog.nextDay(start)
 
-    fun dayEnd(offset: Int): Long = Calendar.getInstance().apply {
-        timeInMillis = dayStart(offset); add(Calendar.DAY_OF_YEAR, 1)
-    }.timeInMillis
+    suspend fun loadDays() {
+        if (previewOnly) return
+        val interval = prefs.intervalMin * 60_000L
+        val hot = prefs.hotC.toFloat()
+        days = withContext(Dispatchers.IO) {
+            LoggerService.flush(db)
+            try { DayLog.archive(db, prefs) } catch (_: Exception) {}
+            val now = System.currentTimeMillis()
+            val first = db.firstSampleTime()
+            val today = DayLog.dayStart(now)
+            val todayS = load(today, now + 1)
+            val rows = ArrayList<DayRow>()
+            if (todayS.isNotEmpty()) rows += DayRow(today, Analysis.summary(todayS, today, DayLog.nextDay(today), interval, hot), true)
+            db.days().forEach { (d, json) ->
+                if (d < today) rows += DayRow(d, DayLog.fromJson(json), first != null && DayLog.nextDay(d) > first)
+            }
+            rows
+        }
+    }
 
-    fun selectReportDay(d: Int) { reportDay = d.coerceIn(0, 365) }
+    fun openDayAt(start: Long?) { openDay = start; if (start != null) viewModelScope.launch { loadReport() } }
 
     suspend fun loadReport() {
         if (previewOnly) return
-        val from = dayStart(reportDay); val to = dayEnd(reportDay)
+        val from = openDay ?: return
+        val to = DayLog.nextDay(from)
         val interval = prefs.intervalMin * 60_000L
         val hot = prefs.hotC.toFloat()
+        val archived = days.firstOrNull { it.start == from }?.summary
         val (s, sum) = withContext(Dispatchers.IO) {
             val s = load(from, to)
-            s to Analysis.summary(s, from, to, interval, hot)
+            s to if (s.isNotEmpty()) Analysis.summary(s, from, to, interval, hot) else archived
         }
-        reportSamples = s; report = sum
+        reportSamples = s; report = sum; reportDetailed = s.isNotEmpty()
     }
 
     fun setPreviewReport(s: List<Sample>, from: Long, to: Long) {
-        reportSamples = s; report = Analysis.summary(s, from, to, 60_000L, prefs.hotC.toFloat())
+        openDay = from; reportSamples = s; reportDetailed = true
+        report = Analysis.summary(s, from, to, 60_000L, prefs.hotC.toFloat())
     }
+
+    fun setPreviewDays(rows: List<DayRow>) { days = rows }
 
     fun exportCsv(all: Boolean) {
         viewModelScope.launch {
             try {
                 val name = withContext(Dispatchers.IO) {
-                    val (from, to) = if (all) 0L to Long.MAX_VALUE else dayStart(reportDay) to dayEnd(reportDay)
+                    val day = openDay ?: DayLog.dayStart(System.currentTimeMillis())
+                    val (from, to) = if (all) 0L to Long.MAX_VALUE else day to DayLog.nextDay(day)
                     LoggerService.flush(db)
                     val s = db.samples(from, to)
                     if (s.isEmpty()) return@withContext null
@@ -336,7 +372,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setRetention(d: Int) {
         prefs.retentionDays = d; changed()
-        viewModelScope.launch(Dispatchers.IO) { try { db.deleteOlder(System.currentTimeMillis() - d * 86_400_000L) } catch (_: Exception) {} }
+        viewModelScope.launch(Dispatchers.IO) {
+            try { LoggerService.flush(db); DayLog.archive(db, prefs); db.deleteOlder(System.currentTimeMillis() - d * 86_400_000L) } catch (_: Exception) {}
+        }
     }
 
     fun setOverlay(v: Boolean) {
@@ -355,7 +393,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearLog() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { db.clearSamples() }
+            withContext(Dispatchers.IO) { db.clearSamples(); db.clearDays() }
             say("Log cleared")
             reload()
         }

@@ -42,7 +42,7 @@ data class ThrottleResult(val t: Long, val minutes: Int, val points: List<Thrott
     fun toJson(): String = JSONObject().apply {
         put("min", minutes)
         put("p", JSONArray().apply {
-            points.forEach { p -> put(JSONArray().apply { put(p.sec); put(p.score); put(p.tempC.toDouble()); put(p.thermal); put(p.cpuTempC?.toDouble() ?: JSONObject.NULL) }) }
+            points.forEach { p -> put(JSONArray().apply { put(p.sec); put(p.score); put(p.tempC.toDouble()); put(p.thermal); put(p.cpuTempC?.toDouble() ?: JSONObject.NULL); put(p.gpuTempC?.toDouble() ?: JSONObject.NULL) }) }
         })
     }.toString()
 
@@ -52,7 +52,8 @@ data class ThrottleResult(val t: Long, val minutes: Int, val points: List<Thrott
             val a = o.getJSONArray("p")
             ThrottleResult(t, o.getInt("min"), (0 until a.length()).map { i ->
                 val p = a.getJSONArray(i)
-                ThrottlePoint(p.getInt(0), p.getInt(1), p.getDouble(2).toFloat(), p.getInt(3), if (p.isNull(4)) null else p.getDouble(4).toFloat())
+                ThrottlePoint(p.getInt(0), p.getInt(1), p.getDouble(2).toFloat(), p.getInt(3), if (p.isNull(4)) null else p.getDouble(4).toFloat(),
+                    if (p.length() > 5 && !p.isNull(5)) p.getDouble(5).toFloat() else null)
             })
         } catch (_: Exception) { null }
     }
@@ -199,7 +200,7 @@ class Benchmark(private val ctx: Context, private val cancelled: () -> Boolean) 
                 lastCount = c; lastT = now
                 sec = ((now - start) / 1e9).toInt()
                 val s = sampler.read(withApp = false)
-                val p = ThrottlePoint(sec, BenchMath.cpuScore(rate), s.tempC, s.thermal, s.cpuTempC)
+                val p = ThrottlePoint(sec, BenchMath.cpuScore(rate), s.tempC, s.thermal, s.cpuTempC, s.gpuTempC)
                 points += p
                 onPoint(p, (sec.toFloat() / total).coerceAtMost(1f))
             }

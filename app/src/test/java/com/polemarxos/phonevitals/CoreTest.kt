@@ -8,6 +8,7 @@ import com.polemarxos.phonevitals.core.Battery
 import com.polemarxos.phonevitals.core.BenchMath
 import com.polemarxos.phonevitals.core.Csv
 import com.polemarxos.phonevitals.core.Sample
+import com.polemarxos.phonevitals.core.ThermalRules
 import com.polemarxos.phonevitals.update.Versions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -138,7 +139,7 @@ class CoreTest {
         Csv.write(listOf(s(0, app = "com.x,y")), out)
         val lines = out.lines()
         assertEquals(Csv.HEADER, lines[0])
-        assertTrue(lines[1].endsWith("\"com.x,y\""))
+        assertTrue(lines[1].endsWith("\"com.x,y\","))
         assertEquals(Csv.HEADER.split(',').size, lines[1].replace("\"com.x,y\"", "app").split(',').size)
     }
 
@@ -155,6 +156,37 @@ class CoreTest {
         assertEquals(100, st.peak); assertEquals(80, st.lowest); assertEquals(80, st.percent); assertEquals(33f, st.maxTemp, 0.01f)
         assertNull(BenchMath.stability(emptyList()))
         assertNotNull(BenchMath.stability(pts.take(1)))
+    }
+
+    @Test fun thermalZones() {
+        assertEquals(ThermalRules.Kind.Cpu, ThermalRules.classify("cpu-1-0-0"))
+        assertEquals(ThermalRules.Kind.Cpu, ThermalRules.classify("cpuss-2"))
+        assertEquals(ThermalRules.Kind.Cpu, ThermalRules.classify("mtktscpu"))
+        assertEquals(ThermalRules.Kind.Gpu, ThermalRules.classify("gpuss-0"))
+        assertEquals(ThermalRules.Kind.Gpu, ThermalRules.classify("GPU-0-1"))
+        assertEquals(ThermalRules.Kind.Gpu, ThermalRules.classify("mali-thermal"))
+        assertEquals(ThermalRules.Kind.Ignored, ThermalRules.classify("cpu-limits"))
+        assertEquals(ThermalRules.Kind.Ignored, ThermalRules.classify("cpu-0-0-step"))
+        assertEquals(ThermalRules.Kind.Ignored, ThermalRules.classify("gpu-virt-max"))
+        assertEquals(ThermalRules.Kind.Ignored, ThermalRules.classify("lmh-dcvs-00"))
+        assertEquals(ThermalRules.Kind.Battery, ThermalRules.classify("battery"))
+        assertEquals(ThermalRules.Kind.Other, ThermalRules.classify("xo-therm"))
+        assertEquals(45.312f, ThermalRules.toCelsius(45312)!!, 0.001f)
+        assertEquals(45.3f, ThermalRules.toCelsius(453)!!, 0.001f)
+        assertEquals(45f, ThermalRules.toCelsius(45)!!, 0.001f)
+        assertNull(ThermalRules.toCelsius(0))
+        assertNull(ThermalRules.toCelsius(-273_000))
+        assertTrue(ThermalRules.isSuspect(95f))
+        assertTrue(ThermalRules.isSuspect(110.2f))
+        assertFalse(ThermalRules.isSuspect(95.3f))
+        assertFalse(ThermalRules.isSuspect(45f))
+    }
+
+    @Test fun csvHasGpu() {
+        val out = StringBuilder()
+        Csv.write(listOf(s(0).copy(gpuTempC = 51.25f)), out)
+        assertTrue(out.lines()[1].endsWith(",51.3") || out.lines()[1].endsWith(",51.2"))
+        assertTrue(Csv.HEADER.endsWith(",gpu_temp_c"))
     }
 
     @Test fun versions() {

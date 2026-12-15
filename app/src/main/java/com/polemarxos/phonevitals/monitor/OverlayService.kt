@@ -116,6 +116,7 @@ class OverlayService : Service() {
                     append('\n')
                     append("CPU ").append(load?.let { "$it%" } ?: "–")
                     if (cpuT != null) append(String.format(Locale.US, " %.0f°C", cpuT))
+                    s.gpuTempC?.let { append(String.format(Locale.US, "  GPU %.0f°C", it)) }
                     if (s.thermal > 0) append("  ").append(Battery.thermalName(s.thermal))
                 }
                 v.setTextColor(when { s.tempC >= prefs.hotC -> 0xFFFF6B6B.toInt(); s.tempC >= prefs.hotC - 4 -> 0xFFFFC94A.toInt(); else -> Color.WHITE })

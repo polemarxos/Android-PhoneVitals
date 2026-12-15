@@ -37,9 +37,9 @@ fun SettingsScreen(vm: AppViewModel) {
         Section("Logging") {
             SwitchRow("Background log", "Records temperature, battery and the app on screen", p.logging) { vm.setLogging(it) }
             Choice("Sample every", listOf(1, 2, 5, 10), p.intervalMin, { "$it min" }) { vm.setInterval(it) }
-            Choice("Keep data for", listOf(7, 30, 90, 365), p.retentionDays, { if (it == 365) "1 year" else "$it days" }) { vm.setRetention(it) }
+            Choice("Keep detailed readings for", listOf(7, 30, 90, 365), p.retentionDays, { if (it == 365) "1 year" else "$it days" }) { vm.setRetention(it) }
             SwitchRow("Start when the phone starts", null, p.startAtBoot) { v -> vm.update { startAtBoot = v } }
-            Hint("Uses about 2 MB of storage per month and well under 1% battery per day. Identical readings while the phone sleeps are skipped.")
+            Hint("Uses about 2 MB of storage per month and well under 1% battery per day. Identical readings while the phone sleeps are skipped. A summary of every day is kept forever (Logs tab).")
         }
         Section("Alerts") {
             SwitchRow("Phone too hot", "Above ${p.hotC} °C", p.alertHot) { v -> vm.update { alertHot = v } }

@@ -21,6 +21,7 @@ import android.telephony.TelephonyManager
 import android.view.Display
 import com.polemarxos.phonevitals.bench.Gl
 import com.polemarxos.phonevitals.monitor.Cpu
+import com.polemarxos.phonevitals.monitor.Thermal
 import java.io.File
 import java.util.Locale
 import kotlin.math.sqrt
@@ -80,7 +81,7 @@ object SystemInfo {
             "Cores" to "${Cpu.cores}",
             "Clusters" to clusters,
             "Board" to Build.BOARD,
-            Cpu.temperature()?.let { "CPU temperature" to String.format(Locale.US, "%.1f °C", it) } ?: ("CPU temperature" to "Hidden by the system"),
+            "CPU temperature" to (Thermal.temps().cpu?.let { String.format(Locale.US, "%.1f °C", it) } ?: "Hidden by the system"),
         ))
     }
 
@@ -96,6 +97,7 @@ object SystemInfo {
             "Vendor" to (g?.vendor ?: "–"),
             "OpenGL ES" to (g?.version ?: "–"),
             "Vulkan" to (vk ?: "No"),
+            "GPU temperature" to (Thermal.temps().gpu?.let { String.format(Locale.US, "%.1f °C", it) } ?: "Hidden by the system"),
         ))
     }
 

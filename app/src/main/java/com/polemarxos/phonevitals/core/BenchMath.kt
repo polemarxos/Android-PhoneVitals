@@ -29,7 +29,7 @@ object BenchMath {
 
     fun storageScore(writeMBs: Double, readMBs: Double): Int = ((writeMBs + readMBs) / 2).toInt()
 
-    data class ThrottlePoint(val sec: Int, val score: Int, val tempC: Float, val thermal: Int, val cpuTempC: Float?)
+    data class ThrottlePoint(val sec: Int, val score: Int, val tempC: Float, val thermal: Int, val cpuTempC: Float?, val gpuTempC: Float? = null)
 
     data class Stability(val peak: Int, val lowest: Int, val last: Int, val percent: Int, val maxTemp: Float)
 

@@ -36,5 +36,9 @@ class Prefs(context: Context) {
     /** The user said the HyperOS/MIUI autostart and battery steps are done. */
     var setupDismissed: Boolean get() = b("setupDismissed", false); set(v) = setB("setupDismissed", v)
 
+    /** Thermal zone type used for the CPU / GPU temperature; "" = automatic. */
+    var cpuSensor: String get() = sp.getString("cpuSensor", "") ?: ""; set(v) = sp.edit { putString("cpuSensor", v) }
+    var gpuSensor: String get() = sp.getString("gpuSensor", "") ?: ""; set(v) = sp.edit { putString("gpuSensor", v) }
+
     val alertConfig get() = AlertConfig(alertHot, hotC.toFloat(), alertChargingHot, chargingHotC.toFloat(), alertTarget, targetPct)
 }

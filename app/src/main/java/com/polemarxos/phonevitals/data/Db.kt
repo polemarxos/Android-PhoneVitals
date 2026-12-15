@@ -7,17 +7,25 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.polemarxos.phonevitals.core.Sample
 
 /** The log (one small row per stored sample) and the benchmark results. */
-class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vitals.db", null, 1) {
+class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vitals.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE samples (t INTEGER PRIMARY KEY, level INTEGER, temp REAL, volt INTEGER, cur INTEGER, plugged INTEGER, " +
-                "plug INTEGER, thermal INTEGER, screen INTEGER, cpu REAL, cc INTEGER, app TEXT)"
+                "plug INTEGER, thermal INTEGER, screen INTEGER, cpu REAL, cc INTEGER, app TEXT, gpu REAL)"
         )
         db.execSQL("CREATE TABLE bench (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, kind TEXT, data TEXT)")
+        db.execSQL(DAYS)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE samples ADD COLUMN gpu REAL")
+            // 1.0.x could read a limit zone (a fixed 95 °C) as the CPU temperature: those values are wrong.
+            db.execSQL("UPDATE samples SET cpu = NULL")
+        }
+        if (oldVersion < 3) db.execSQL(DAYS)
+    }
 
     fun insert(samples: List<Sample>) {
         if (samples.isEmpty()) return
@@ -33,6 +41,7 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vita
                 if (s.cpuTempC != null) v.put("cpu", s.cpuTempC) else v.putNull("cpu")
                 v.put("cc", s.chargeUah)
                 if (s.app != null) v.put("app", s.app) else v.putNull("app")
+                if (s.gpuTempC != null) v.put("gpu", s.gpuTempC) else v.putNull("gpu")
                 db.insertWithOnConflict("samples", null, v, SQLiteDatabase.CONFLICT_REPLACE)
             }
             db.setTransactionSuccessful()
@@ -44,12 +53,13 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vita
     fun samples(from: Long, to: Long): List<Sample> {
         val out = ArrayList<Sample>()
         readableDatabase.rawQuery(
-            "SELECT t, level, temp, volt, cur, plugged, plug, thermal, screen, cpu, cc, app FROM samples WHERE t >= ? AND t < ? ORDER BY t",
+            "SELECT t, level, temp, volt, cur, plugged, plug, thermal, screen, cpu, cc, app, gpu FROM samples WHERE t >= ? AND t < ? ORDER BY t",
             arrayOf(from.toString(), to.toString())
         ).use { c ->
             while (c.moveToNext()) out += Sample(
                 c.getLong(0), c.getInt(1), c.getFloat(2), c.getInt(3), c.getInt(4), c.getInt(5) != 0, c.getInt(6), c.getInt(7),
                 c.getInt(8) != 0, if (c.isNull(9)) null else c.getFloat(9), c.getLong(10), if (c.isNull(11)) null else c.getString(11),
+                if (c.isNull(12)) null else c.getFloat(12),
             )
         }
         return out
@@ -80,7 +90,21 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vita
 
     fun deleteBench(id: Long) { writableDatabase.delete("bench", "id = ?", arrayOf(id.toString())) }
 
+    /** Day summaries: [start] is local midnight of the day. Small, kept forever. */
+    fun putDay(start: Long, data: String) {
+        writableDatabase.insertWithOnConflict("days", null, ContentValues().apply { put("day", start); put("data", data) }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun days(): List<Pair<Long, String>> {
+        val out = ArrayList<Pair<Long, String>>()
+        readableDatabase.rawQuery("SELECT day, data FROM days ORDER BY day DESC", null).use { c -> while (c.moveToNext()) out += c.getLong(0) to c.getString(1) }
+        return out
+    }
+
+    fun clearDays() { writableDatabase.delete("days", null, null) }
+
     companion object {
+        private const val DAYS = "CREATE TABLE days (day INTEGER PRIMARY KEY, data TEXT)"
         @Volatile private var instance: Db? = null
         fun get(context: Context): Db = instance ?: synchronized(this) { instance ?: Db(context.applicationContext).also { instance = it } }
     }

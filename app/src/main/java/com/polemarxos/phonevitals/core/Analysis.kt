@@ -89,6 +89,8 @@ object Analysis {
         val drainPerHour: Float?, val chargedPct: Int, val usedPct: Int,
         val maxChargeW: Float?, val hotMs: Long,
         val topApps: List<AppStat>,
+        val maxCpuTemp: Float? = null,
+        val maxGpuTemp: Float? = null,
     )
 
     fun summary(all: List<Sample>, from: Long, to: Long, interval: Long, hotC: Float, now: Long = System.currentTimeMillis()): Summary {
@@ -116,6 +118,7 @@ object Analysis {
             drainPerHour(s), charged, used,
             s.filter { it.plugged && it.currentMa > 0 }.maxOfOrNull { it.watts },
             hot, appStats(s, minOf(to, now), interval).take(8),
+            s.mapNotNull { it.cpuTempC }.maxOrNull(), s.mapNotNull { it.gpuTempC }.maxOrNull(),
         )
     }
 
