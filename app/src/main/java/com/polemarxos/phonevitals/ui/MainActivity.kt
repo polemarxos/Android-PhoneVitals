@@ -80,11 +80,11 @@ fun App(vm: AppViewModel) {
         },
         bottomBar = {
             if (!vm.showSettings) NavigationBar {
-                NavigationBarItem(vm.tab == Tab.Monitor, { vm.tab = Tab.Monitor }, { Icon(Icons.Filled.MonitorHeart, null) }, label = { Text("Monitor") })
-                NavigationBarItem(vm.tab == Tab.Apps, { vm.tab = Tab.Apps }, { Icon(Icons.Filled.Apps, null) }, label = { Text("Apps") })
-                NavigationBarItem(vm.tab == Tab.Bench, { vm.tab = Tab.Bench }, { Icon(Icons.Filled.Speed, null) }, label = { Text("Bench") })
-                NavigationBarItem(vm.tab == Tab.System, { vm.tab = Tab.System }, { Icon(Icons.Filled.PhoneAndroid, null) }, label = { Text("System") })
-                NavigationBarItem(vm.tab == Tab.Reports, { vm.tab = Tab.Reports }, { Icon(Icons.Filled.Assessment, null) }, label = { Text("Reports") })
+                NavigationBarItem(vm.tab == Tab.Monitor, { vm.tab = Tab.Monitor }, { Icon(Icons.Filled.MonitorHeart, null) }, label = { NavLabel("Monitor") })
+                NavigationBarItem(vm.tab == Tab.Apps, { vm.tab = Tab.Apps }, { Icon(Icons.Filled.Apps, null) }, label = { NavLabel("Apps") })
+                NavigationBarItem(vm.tab == Tab.Bench, { vm.tab = Tab.Bench }, { Icon(Icons.Filled.Speed, null) }, label = { NavLabel("Bench") })
+                NavigationBarItem(vm.tab == Tab.System, { vm.tab = Tab.System }, { Icon(Icons.Filled.PhoneAndroid, null) }, label = { NavLabel("System") })
+                NavigationBarItem(vm.tab == Tab.Reports, { vm.tab = Tab.Reports }, { Icon(Icons.Filled.Assessment, null) }, label = { NavLabel("Reports") })
             }
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -103,6 +103,9 @@ fun App(vm: AppViewModel) {
 
     vm.update?.let { u -> UpdateDialog(vm, u) }
 }
+
+@Composable
+private fun NavLabel(text: String) = FitText(text, MaterialTheme.typography.labelMedium.copy(color = androidx.compose.material3.LocalContentColor.current))
 
 @Composable
 private fun UpdateDialog(vm: AppViewModel, u: Updater.Update) {

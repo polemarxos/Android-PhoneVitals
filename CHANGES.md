@@ -1,5 +1,8 @@
 # Changes
 
+## 1.0.1
+- Fixed: on narrow phones or with large text, big values (temperature, current) were cut off, tab names broke over two lines and an app's battery drain could be hidden. Text now shrinks to fit.
+
 ## 1.0.0
 - First version of PhoneVitals.
 - Background log of battery temperature, level, current, charging power, thermal state and CPU temperature (when the phone shows it), every 1–10 minutes. Identical readings while the phone sleeps are skipped; about 2 MB per month.

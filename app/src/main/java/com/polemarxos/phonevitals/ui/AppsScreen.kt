@@ -3,6 +3,8 @@ package com.polemarxos.phonevitals.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,6 +74,7 @@ fun AppsScreen(vm: AppViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppRow(a: Analysis.AppStat, maxMs: Long, hot: Int) {
     val ctx = LocalContext.current
@@ -81,7 +84,7 @@ private fun AppRow(a: Analysis.AppStat, maxMs: Long, hot: Int) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(36.dp)) else Spacer(Modifier.size(36.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("${fmt1(a.avgTemp)} °C avg", color = tempColor(a.avgTemp, hot), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                     Text("max ${fmt1(a.maxTemp)}", color = tempColor(a.maxTemp, hot), style = MaterialTheme.typography.bodyMedium)
                     a.avgDrainMa?.let { Text("−$it mA", color = Sky, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
