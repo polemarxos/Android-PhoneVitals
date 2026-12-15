@@ -1,5 +1,8 @@
 # Changes
 
+## 1.8.3
+- Fixed: *Hide notification* (and Settings → Logging notification → Hidden or Minimized) didn't remove the notification that was already shown. Android keeps a shown notification when it is posted again on a hidden channel; each mode now uses its own notification, and the old one is removed.
+
 ## 1.8.2
 - The logging notification's *Pause* button is replaced by *Hide notification*: one tap hides it and logging keeps running (Android 13+; older Android minimizes it). Show it again in Settings → Logging notification. Pause logging from the app.
 - Settings explains how the log is written: readings are kept in memory and saved in one small batch every 10 minutes, so storage wear is negligible.

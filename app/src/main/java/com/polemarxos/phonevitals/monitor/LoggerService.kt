@@ -57,7 +57,7 @@ class LoggerService : Service() {
                 scope.launch {
                     val s = try { Sampler(this@LoggerService).read(withApp = false) } catch (_: Exception) { null } ?: return@launch
                     latest = s
-                    Notifications.notify(this@LoggerService, Notifications.LOGGER_ID, notification(s))
+                    Notifications.updateLogger(this@LoggerService, notification(s))
                     try { Widget.update(this@LoggerService, s); widgetAt = System.currentTimeMillis() } catch (_: Exception) {}
                 }
                 startFast()
@@ -76,7 +76,7 @@ class LoggerService : Service() {
                 if (sec <= 0 || pm?.isInteractive == false) break
                 delay(sec * 1000L)
                 val s = try { sampler.read(withApp = false) } catch (_: Exception) { null } ?: continue
-                Notifications.notify(this@LoggerService, Notifications.LOGGER_ID, notification(s))
+                Notifications.updateLogger(this@LoggerService, notification(s))
                 val now = System.currentTimeMillis()
                 if (now - widgetAt >= 60_000L) { widgetAt = now; try { Widget.update(this@LoggerService, s) } catch (_: Exception) {} }
             }
@@ -91,7 +91,8 @@ class LoggerService : Service() {
         super.onCreate()
         Notifications.createChannels(this)
         try {
-            ServiceCompat.startForeground(this, Notifications.LOGGER_ID, notification(null), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+            ServiceCompat.startForeground(this, Notifications.loggerId(Prefs(this).notifMode), notification(null), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+            Notifications.cancelOtherLogger(this, Prefs(this).notifMode)
         } catch (_: Exception) {
             // Android refused (started from the background without an exemption): try again when the app is opened.
             stopSelf(); return
@@ -112,7 +113,8 @@ class LoggerService : Service() {
                 if (intent.action == ACTION_HIDE) Prefs(this).notifMode = if (android.os.Build.VERSION.SDK_INT >= 33) 2 else 1
                 // Settings changed: post the notification again (its channel may have changed), restart the loop.
                 try {
-                    ServiceCompat.startForeground(this, Notifications.LOGGER_ID, notification(latest), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+                    ServiceCompat.startForeground(this, Notifications.loggerId(Prefs(this).notifMode), notification(latest), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+                    Notifications.cancelOtherLogger(this, Prefs(this).notifMode)
                 } catch (_: Exception) {}
                 job?.cancel(); job = null; stopFast(); if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == true) startFast() }
             ACTION_WAKE -> {
@@ -145,7 +147,7 @@ class LoggerService : Service() {
                 if (prefs.alertAppHeat) appHeat.check(s, prefs.appHeatC.toFloat(), prefs.appHeatMin)?.let { Notifications.appHeat(this, it, s, prefs) }
                 // Nobody sees them with the screen off: refreshed when it turns on instead (see screenReceiver).
                 if (s.screenOn) {
-                    Notifications.notify(this, Notifications.LOGGER_ID, notification(s))
+                    Notifications.updateLogger(this, notification(s))
                     try { Widget.update(this, s); widgetAt = System.currentTimeMillis() } catch (_: Exception) {}
                 }
             }
@@ -276,6 +278,24 @@ object Notifications {
     const val ALERT_CHANNEL = "alerts"
     const val OVERLAY_CHANNEL = "overlay"
     const val LOGGER_ID = 1
+
+    /**
+     * Each mode has its own notification id. Android doesn't remove a shown notification when it is posted again on a
+     * blocked (hidden) channel, and an app can't cancel its own foreground-service notification. With a new id the
+     * service moves to the new notification and the old one can be cancelled.
+     */
+    fun loggerId(mode: Int): Int = when (mode) { 1 -> 3; 2 -> 4; else -> LOGGER_ID }
+
+    fun cancelOtherLogger(ctx: Context, mode: Int) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        for (m in 0..2) if (m != mode) try { nm.cancel(loggerId(m)) } catch (_: Exception) {}
+    }
+
+    /** Refreshes the logging notification (nothing to do while it is hidden). */
+    fun updateLogger(ctx: Context, n: Notification) {
+        val mode = Prefs(ctx).notifMode
+        if (mode != 2) notify(ctx, loggerId(mode), n)
+    }
     const val OVERLAY_ID = 2
 
     fun createChannels(ctx: Context) {
