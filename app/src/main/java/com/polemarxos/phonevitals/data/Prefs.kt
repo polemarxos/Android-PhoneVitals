@@ -1,0 +1,40 @@
+package com.polemarxos.phonevitals.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import com.polemarxos.phonevitals.core.AlertConfig
+
+class Prefs(context: Context) {
+    private val sp: SharedPreferences = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    private fun b(k: String, d: Boolean) = sp.getBoolean(k, d)
+    private fun i(k: String, d: Int) = sp.getInt(k, d)
+    private fun setB(k: String, v: Boolean) = sp.edit { putBoolean(k, v) }
+    private fun setI(k: String, v: Int) = sp.edit { putInt(k, v) }
+
+    /** The background logger should run. */
+    var logging: Boolean get() = b("logging", true); set(v) = setB("logging", v)
+    var intervalMin: Int get() = i("intervalMin", 1).coerceIn(1, 10); set(v) = setI("intervalMin", v)
+    var retentionDays: Int get() = i("retentionDays", 30); set(v) = setI("retentionDays", v)
+    var startAtBoot: Boolean get() = b("startAtBoot", true); set(v) = setB("startAtBoot", v)
+
+    var alertHot: Boolean get() = b("alertHot", true); set(v) = setB("alertHot", v)
+    var hotC: Int get() = i("hotC", 42); set(v) = setI("hotC", v)
+    var alertChargingHot: Boolean get() = b("alertChargingHot", true); set(v) = setB("alertChargingHot", v)
+    var chargingHotC: Int get() = i("chargingHotC", 40); set(v) = setI("chargingHotC", v)
+    var alertTarget: Boolean get() = b("alertTarget", false); set(v) = setB("alertTarget", v)
+    var targetPct: Int get() = i("targetPct", 80); set(v) = setI("targetPct", v)
+
+    var overlay: Boolean get() = b("overlay", false); set(v) = setB("overlay", v)
+    var overlayX: Int get() = i("overlayX", 24); set(v) = setI("overlayX", v)
+    var overlayY: Int get() = i("overlayY", 160); set(v) = setI("overlayY", v)
+
+    var checkUpdates: Boolean get() = b("checkUpdates", true); set(v) = setB("checkUpdates", v)
+    /** Battery design capacity typed by the user; 0 = use the value Android knows. */
+    var designMah: Int get() = i("designMah", 0); set(v) = setI("designMah", v)
+    /** The user said the HyperOS/MIUI autostart and battery steps are done. */
+    var setupDismissed: Boolean get() = b("setupDismissed", false); set(v) = setB("setupDismissed", v)
+
+    val alertConfig get() = AlertConfig(alertHot, hotC.toFloat(), alertChargingHot, chargingHotC.toFloat(), alertTarget, targetPct)
+}

@@ -1,0 +1,404 @@
+package com.polemarxos.phonevitals.ui
+
+import android.app.Application
+import android.content.ContentValues
+import android.content.Context
+import android.provider.MediaStore
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.polemarxos.phonevitals.bench.Benchmark
+import com.polemarxos.phonevitals.bench.FullResult
+import com.polemarxos.phonevitals.bench.ThrottleResult
+import com.polemarxos.phonevitals.core.Analysis
+import com.polemarxos.phonevitals.core.BenchMath
+import com.polemarxos.phonevitals.core.Csv
+import com.polemarxos.phonevitals.core.Sample
+import com.polemarxos.phonevitals.data.Db
+import com.polemarxos.phonevitals.data.Prefs
+import com.polemarxos.phonevitals.monitor.Cpu
+import com.polemarxos.phonevitals.monitor.LoggerService
+import com.polemarxos.phonevitals.monitor.OverlayService
+import com.polemarxos.phonevitals.monitor.Permissions
+import com.polemarxos.phonevitals.monitor.Sampler
+import com.polemarxos.phonevitals.sysinfo.InfoSection
+import com.polemarxos.phonevitals.sysinfo.SystemInfo
+import com.polemarxos.phonevitals.update.Updater
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+enum class Tab { Monitor, Apps, Bench, System, Reports }
+
+enum class Range(val label: String, val ms: Long) {
+    H6("6 h", 6 * 3_600_000L), H24("24 h", 24 * 3_600_000L), D7("7 days", 7 * 86_400_000L), D30("30 days", 30 * 86_400_000L)
+}
+
+data class PermState(val usage: Boolean = true, val notifications: Boolean = true, val battery: Boolean = true, val overlay: Boolean = false)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx: Context get() = getApplication()
+    val prefs = Prefs(app)
+    private val db = Db.get(app)
+    private val sampler = Sampler(app)
+
+    var tab by mutableStateOf(Tab.Monitor)
+    var showSettings by mutableStateOf(false)
+    /** Bumped when a setting changes, so screens that read [prefs] redraw. */
+    var prefsTick by mutableIntStateOf(0); private set
+    val messages = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.BUFFERED)
+    fun say(m: String) { messages.trySend(m) }
+
+    /** For screenshots and tests: no background work, no updates. */
+    var previewOnly = false
+
+    // ---------------- Live values ----------------
+    var now by mutableStateOf<Sample?>(null); private set
+    var cpuLoad by mutableStateOf<Int?>(null); private set
+    var cores by mutableStateOf<List<Cpu.Core>>(emptyList()); private set
+    var loggerRunning by mutableStateOf(false); private set
+    var overlayRunning by mutableStateOf(false); private set
+    var perms by mutableStateOf(PermState()); private set
+    private var visible = false
+    private var ticker: Job? = null
+
+    fun setVisible(v: Boolean) {
+        visible = v
+        if (v) { refreshPerms(); changed(); startTicker() }
+    }
+
+    private fun startTicker() {
+        if (previewOnly || ticker?.isActive == true) return
+        ticker = viewModelScope.launch {
+            var n = 0
+            while (isActive) {
+                if (visible) {
+                    refreshNow()
+                    if (n % 15 == 0) reload()
+                    n++
+                }
+                delay(2000)
+            }
+        }
+    }
+
+    private suspend fun refreshNow() = withContext(Dispatchers.IO) {
+        val s = try { sampler.read(withApp = false) } catch (_: Exception) { null }
+        val c = Cpu.coreInfo()
+        withContext(Dispatchers.Main) {
+            now = s; cores = c; cpuLoad = Cpu.clockLoad(c)
+            loggerRunning = LoggerService.running; overlayRunning = OverlayService.running
+        }
+    }
+
+    fun refreshPerms() {
+        perms = PermState(Permissions.hasUsageAccess(ctx), Permissions.hasNotifications(ctx),
+            Permissions.ignoresBatteryOptimizations(ctx), Permissions.canOverlay(ctx))
+        loggerRunning = LoggerService.running; overlayRunning = OverlayService.running
+    }
+
+    /** Called once at start: starts the logger (if on) and the overlay (if on). */
+    fun startServices() {
+        if (previewOnly) return
+        if (prefs.logging && !LoggerService.running) LoggerService.start(ctx)
+        if (prefs.overlay && Permissions.canOverlay(ctx) && !OverlayService.running) OverlayService.start(ctx)
+        viewModelScope.launch { delay(800); refreshPerms() }
+    }
+
+    // ---------------- History ----------------
+    var range by mutableStateOf(Range.H24)
+    var samples by mutableStateOf<List<Sample>>(emptyList()); private set
+    var samplesFrom by mutableStateOf(0L); private set
+    var samplesTo by mutableStateOf(0L); private set
+    var appStats by mutableStateOf<List<Analysis.AppStat>>(emptyList()); private set
+    var drainRate by mutableStateOf<Float?>(null); private set
+    var storedCount by mutableStateOf(0L); private set
+
+    fun selectRange(r: Range) { range = r; viewModelScope.launch { reload() } }
+
+    /** Stored samples plus the ones the logger still holds in memory. */
+    private fun load(from: Long, to: Long): List<Sample> {
+        val stored = db.samples(from, to)
+        val pend = LoggerService.pendingSnapshot().filter { it.t in from until to }
+        if (pend.isEmpty()) return stored
+        val seen = stored.mapTo(HashSet()) { it.t }
+        return (stored + pend.filter { it.t !in seen }).sortedBy { it.t }
+    }
+
+    /** Injects data for screenshots/tests. */
+    fun setPreviewData(s: List<Sample>, now: Sample?) {
+        val t = System.currentTimeMillis()
+        samples = s; samplesFrom = t - range.ms; samplesTo = t
+        appStats = Analysis.appStats(s, t, 60_000L)
+        drainRate = Analysis.drainPerHour(s.filter { it.t >= t - 6 * 3_600_000L })
+        this.now = now
+        loggerRunning = true; storedCount = s.size.toLong()
+    }
+
+    suspend fun reload() {
+        if (previewOnly) return
+        val to = System.currentTimeMillis()
+        val from = to - range.ms
+        val interval = prefs.intervalMin * 60_000L
+        val (s, stats, rate, count) = withContext(Dispatchers.IO) {
+            val s = load(from, to + 1)
+            val recent = if (range.ms >= 6 * 3_600_000L) s.filter { it.t >= to - 6 * 3_600_000L } else s
+            Quad(s, Analysis.appStats(s, to, interval), Analysis.drainPerHour(recent), db.count())
+        }
+        samples = s; samplesFrom = from; samplesTo = to; appStats = stats; drainRate = rate; storedCount = count
+        if (tab == Tab.Reports) loadReport()
+    }
+
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+    // ---------------- Reports ----------------
+    var reportDay by mutableIntStateOf(0); private set
+    var report by mutableStateOf<Analysis.Summary?>(null); private set
+    var reportSamples by mutableStateOf<List<Sample>>(emptyList()); private set
+
+    fun dayStart(offset: Int): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, -offset)
+    }.timeInMillis
+
+    fun dayEnd(offset: Int): Long = Calendar.getInstance().apply {
+        timeInMillis = dayStart(offset); add(Calendar.DAY_OF_YEAR, 1)
+    }.timeInMillis
+
+    fun selectReportDay(d: Int) { reportDay = d.coerceIn(0, 365) }
+
+    suspend fun loadReport() {
+        if (previewOnly) return
+        val from = dayStart(reportDay); val to = dayEnd(reportDay)
+        val interval = prefs.intervalMin * 60_000L
+        val hot = prefs.hotC.toFloat()
+        val (s, sum) = withContext(Dispatchers.IO) {
+            val s = load(from, to)
+            s to Analysis.summary(s, from, to, interval, hot)
+        }
+        reportSamples = s; report = sum
+    }
+
+    fun setPreviewReport(s: List<Sample>, from: Long, to: Long) {
+        reportSamples = s; report = Analysis.summary(s, from, to, 60_000L, prefs.hotC.toFloat())
+    }
+
+    fun exportCsv(all: Boolean) {
+        viewModelScope.launch {
+            try {
+                val name = withContext(Dispatchers.IO) {
+                    val (from, to) = if (all) 0L to Long.MAX_VALUE else dayStart(reportDay) to dayEnd(reportDay)
+                    LoggerService.flush(db)
+                    val s = db.samples(from, to)
+                    if (s.isEmpty()) return@withContext null
+                    val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(if (all) System.currentTimeMillis() else from))
+                    val name = if (all) "PhoneVitals-all-$stamp.csv" else "PhoneVitals-$stamp.csv"
+                    val v = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, SAVE_FOLDER)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val r = ctx.contentResolver
+                    val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw RuntimeException("Android refused to create the file")
+                    try {
+                        r.openOutputStream(uri)!!.bufferedWriter().use { Csv.write(s, it) }
+                        r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                    } catch (e: Exception) {
+                        r.delete(uri, null, null); throw e
+                    }
+                    name
+                }
+                say(if (name == null) "Nothing logged for that time yet" else "Saved to $SAVE_FOLDER/$name")
+            } catch (e: Exception) {
+                say("Export failed: ${e.message}")
+            }
+        }
+    }
+
+    // ---------------- System ----------------
+    var info by mutableStateOf<List<InfoSection>>(emptyList()); private set
+    var battery by mutableStateOf<SystemInfo.BatteryInfo?>(null); private set
+
+    fun loadSystem() {
+        if (previewOnly) return
+        viewModelScope.launch {
+            val (i, b) = withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val est = Analysis.capacityMah(load(now - 14 * 86_400_000L, now + 1))
+                SystemInfo.all(ctx) to SystemInfo.battery(ctx, est, prefs.designMah)
+            }
+            info = i; battery = b
+        }
+    }
+
+    fun setPreviewSystem(i: List<InfoSection>, b: SystemInfo.BatteryInfo?) { info = i; battery = b }
+
+    // ---------------- Benchmark ----------------
+    var benchPhase by mutableStateOf<String?>(null); private set
+    var benchProgress by mutableFloatStateOf(0f); private set
+    var liveThrottle by mutableStateOf<List<BenchMath.ThrottlePoint>>(emptyList()); private set
+    var fullResults by mutableStateOf<List<Pair<Long, FullResult>>>(emptyList()); private set
+    var throttleResults by mutableStateOf<List<Pair<Long, ThrottleResult>>>(emptyList()); private set
+    var throttleMinutes by mutableIntStateOf(10)
+    private var benchJob: Job? = null
+    @Volatile private var benchCancel = false
+
+    fun loadBench() {
+        if (previewOnly) return
+        viewModelScope.launch {
+            val rows = withContext(Dispatchers.IO) { db.benches() }
+            fullResults = rows.filter { it.kind == "full" }.mapNotNull { r -> FullResult.fromJson(r.t, r.data)?.let { r.id to it } }
+            throttleResults = rows.filter { it.kind == "throttle" }.mapNotNull { r -> ThrottleResult.fromJson(r.t, r.data)?.let { r.id to it } }
+        }
+    }
+
+    fun setPreviewBench(f: List<FullResult>, t: List<ThrottleResult>) {
+        fullResults = f.mapIndexed { i, r -> i.toLong() to r }; throttleResults = t.mapIndexed { i, r -> i.toLong() to r }
+    }
+
+    fun runFull() {
+        if (benchJob?.isActive == true) return
+        benchCancel = false
+        benchJob = viewModelScope.launch {
+            benchPhase = "Starting"; benchProgress = 0f
+            try {
+                val r = withContext(Dispatchers.Default) {
+                    Benchmark(ctx) { benchCancel }.full({ p -> viewModelScope.launch { benchPhase = p } }, { p -> benchProgress = p })
+                }
+                withContext(Dispatchers.IO) { db.addBench(r.t, "full", r.toJson()) }
+                say("Benchmark done: ${r.total} points")
+            } catch (_: Benchmark.Cancelled) {
+                say("Benchmark cancelled")
+            } catch (e: Exception) {
+                say("Benchmark failed: ${e.message}")
+            } finally {
+                benchPhase = null
+                loadBench()
+            }
+        }
+    }
+
+    fun runThrottle() {
+        if (benchJob?.isActive == true) return
+        benchCancel = false
+        val minutes = throttleMinutes
+        benchJob = viewModelScope.launch {
+            benchPhase = "Throttling test, $minutes min"; benchProgress = 0f; liveThrottle = emptyList()
+            try {
+                val r = withContext(Dispatchers.Default) {
+                    Benchmark(ctx) { benchCancel }.throttle(minutes) { p, prog ->
+                        viewModelScope.launch { liveThrottle = liveThrottle + p; benchProgress = prog }
+                    }
+                }
+                if (r.points.size >= 3) {
+                    withContext(Dispatchers.IO) { db.addBench(r.t, "throttle", r.toJson()) }
+                    say(if (benchCancel) "Stopped early – result saved" else "Throttling test done")
+                } else if (benchCancel) say("Throttling test cancelled")
+            } catch (e: Exception) {
+                say("Test failed: ${e.message}")
+            } finally {
+                benchPhase = null
+                liveThrottle = emptyList()
+                loadBench()
+            }
+        }
+    }
+
+    fun cancelBench() { benchCancel = true }
+
+    fun deleteBench(id: Long) {
+        viewModelScope.launch { withContext(Dispatchers.IO) { db.deleteBench(id) }; loadBench() }
+    }
+
+    // ---------------- Settings ----------------
+    private fun changed() { prefsTick++ }
+
+    fun setLogging(v: Boolean) {
+        prefs.logging = v
+        if (v) LoggerService.start(ctx) else LoggerService.stop(ctx)
+        changed()
+        viewModelScope.launch { delay(500); refreshPerms() }
+    }
+
+    fun setInterval(m: Int) { prefs.intervalMin = m; if (LoggerService.running) LoggerService.sampleNow(ctx); changed() }
+
+    fun setRetention(d: Int) {
+        prefs.retentionDays = d; changed()
+        viewModelScope.launch(Dispatchers.IO) { try { db.deleteOlder(System.currentTimeMillis() - d * 86_400_000L) } catch (_: Exception) {} }
+    }
+
+    fun setOverlay(v: Boolean) {
+        if (v && !Permissions.canOverlay(ctx)) {
+            say("Allow “Display over other apps” for PhoneVitals, then turn the overlay on again")
+            Permissions.openOverlay(ctx)
+            return
+        }
+        prefs.overlay = v
+        if (v) OverlayService.start(ctx) else OverlayService.stop(ctx)
+        changed()
+        viewModelScope.launch { delay(500); refreshPerms() }
+    }
+
+    fun update(block: Prefs.() -> Unit) { prefs.block(); changed() }
+
+    fun clearLog() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { db.clearSamples() }
+            say("Log cleared")
+            reload()
+        }
+    }
+
+    // ---------------- Updates ----------------
+    var update by mutableStateOf<Updater.Update?>(null)
+    var updateProgress by mutableStateOf<Float?>(null); private set
+    private var checkedAtStart = false
+
+    fun checkForUpdate(manual: Boolean) {
+        if (previewOnly) return
+        if (!manual && (checkedAtStart || !prefs.checkUpdates)) return
+        checkedAtStart = true
+        viewModelScope.launch {
+            try {
+                val u = Updater.check()
+                if (u != null) update = u else if (manual) say("You have the newest version (${Updater.currentVersion})")
+            } catch (e: Exception) {
+                if (manual) say("Could not check for updates: ${e.message}")
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val u = update ?: return
+        if (!Updater.canInstall(ctx)) { Updater.openInstallPermission(ctx); return }
+        viewModelScope.launch {
+            try {
+                updateProgress = 0f
+                val apk = Updater.download(ctx, u) { updateProgress = it }
+                LoggerService.flush(db)
+                Updater.install(ctx, apk)
+                update = null
+            } catch (e: Exception) {
+                say("Update failed: ${e.message}")
+            } finally {
+                updateProgress = null
+            }
+        }
+    }
+
+    override fun onCleared() { benchCancel = true }
+
+    companion object { const val SAVE_FOLDER = "Download/PhoneVitals" }
+}

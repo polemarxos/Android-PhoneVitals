@@ -1,0 +1,164 @@
+package com.polemarxos.phonevitals
+
+import com.polemarxos.phonevitals.core.AlertConfig
+import com.polemarxos.phonevitals.core.AlertKind
+import com.polemarxos.phonevitals.core.AlertLogic
+import com.polemarxos.phonevitals.core.Analysis
+import com.polemarxos.phonevitals.core.Battery
+import com.polemarxos.phonevitals.core.BenchMath
+import com.polemarxos.phonevitals.core.Csv
+import com.polemarxos.phonevitals.core.Sample
+import com.polemarxos.phonevitals.update.Versions
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CoreTest {
+    private val min = 60_000L
+
+    private fun s(t: Long, level: Int = 50, temp: Float = 30f, cur: Int = -300, plugged: Boolean = false, screen: Boolean = true,
+                  app: String? = "a", thermal: Int = 0, cc: Long = 0) =
+        Sample(t, level, temp, 4000, cur, plugged, if (plugged) 1 else 0, thermal, screen, null, cc, app)
+
+    @Test fun currentIsNormalized() {
+        assertEquals(-450, Battery.normalizeCurrent(450_000, plugged = false, status = 3))   // µA, wrong sign
+        assertEquals(-450, Battery.normalizeCurrent(-450_000, plugged = false, status = 3))
+        assertEquals(1200, Battery.normalizeCurrent(-1_200_000, plugged = true, status = 2)) // charging, inverted sign
+        assertEquals(-300, Battery.normalizeCurrent(300, plugged = false, status = 3))       // phone that reports mA
+        assertEquals(0, Battery.normalizeCurrent(Int.MIN_VALUE, false, 3))
+        // On the charger but full or "not charging": the sign is kept as reported
+        assertEquals(-100, Battery.normalizeCurrent(-100_000, plugged = true, status = 5))
+    }
+
+    @Test fun voltageAndCapacity() {
+        assertEquals(4000, Battery.normalizeVoltage(4))
+        assertEquals(4123, Battery.normalizeVoltage(4123))
+        assertEquals(5000, Battery.capacityMah(2_500_000, 50))
+        assertNull(Battery.capacityMah(2_500_000, 5))
+        assertNull(Battery.capacityMah(0, 50))
+        assertNull(Battery.capacityMah(100, 50))
+    }
+
+    @Test fun idleSamplesAreSkipped() {
+        val a = s(0, screen = false, app = null)
+        assertTrue(Analysis.shouldStore(null, a))
+        assertFalse(Analysis.shouldStore(a, a.copy(t = min, tempC = 30.2f)))
+        assertTrue(Analysis.shouldStore(a, a.copy(t = min, tempC = 30.6f)))
+        assertTrue(Analysis.shouldStore(a, a.copy(t = min, level = 49)))
+        assertTrue(Analysis.shouldStore(a, a.copy(t = min, screenOn = true)))
+        assertTrue(Analysis.shouldStore(a, a.copy(t = Analysis.KEEP_ALIVE_MS)))
+        assertTrue(Analysis.shouldStore(a, a.copy(t = min, plugged = true)))
+        assertTrue(Analysis.shouldStore(a, a.copy(t = -1)))  // clock went back
+    }
+
+    @Test fun durationsStopAtGaps() {
+        val list = listOf(s(0), s(min), s(min + Analysis.MAX_GAP_MS + 1), s(min + Analysis.MAX_GAP_MS + 1 + min))
+        val d = Analysis.durations(list, end = min + Analysis.MAX_GAP_MS + 1 + 2 * min, interval = min)
+        assertEquals(listOf(min, 0L, min, min), d.toList())
+    }
+
+    @Test fun appStatsWeightByTime() {
+        val list = listOf(s(0, temp = 30f, app = "x"), s(min, temp = 40f, app = "x"), s(2 * min, temp = 35f, app = "y", cur = -1000), s(3 * min, screen = false, app = null))
+        val st = Analysis.appStats(list, 4 * min, min).associateBy { it.app }
+        assertEquals(2 * min, st["x"]!!.ms)
+        assertEquals(35f, st["x"]!!.avgTemp, 0.01f)
+        assertEquals(40f, st["x"]!!.maxTemp, 0.01f)
+        assertEquals(1000, st["y"]!!.avgDrainMa)
+        assertEquals(2, st.size)
+    }
+
+    @Test fun drainPerHour() {
+        val list = (0..60).map { s(it * min, level = 100 - it / 6) }   // 10% in one hour
+        assertEquals(10f, Analysis.drainPerHour(list)!!, 0.01f)
+        assertNull(Analysis.drainPerHour(list.take(10)))  // under 30 min
+        val charging = (0..60).map { s(it * min, level = 50 + it / 6, plugged = true) }
+        assertNull(Analysis.drainPerHour(charging))
+        assertEquals(5f, Analysis.hoursLeft(50, 10f)!!, 0.01f)
+        assertNull(Analysis.hoursLeft(50, 0f))
+    }
+
+    @Test fun capacityIsTheMedian() {
+        val list = listOf(s(0, level = 50, cc = 2_400_000), s(1, level = 50, cc = 2_500_000), s(2, level = 50, cc = 2_600_000), s(3, level = 50, cc = 9_000_000))
+        assertEquals(5200, Analysis.capacityMah(list))
+        assertNull(Analysis.capacityMah(list.take(2)))
+    }
+
+    @Test fun summaryOfADay() {
+        val list = (0 until 120).map { i ->
+            s(i * min, level = if (i < 60) 80 - i / 6 else 70 + (i - 60) / 6, temp = if (i == 30) 44f else 32f, plugged = i >= 60, screen = i < 30, app = if (i < 30) "game" else null)
+        }
+        val r = Analysis.summary(list, 0, 120 * min, min, 42f, now = 200 * min)
+        assertEquals(120, r.count)
+        assertEquals(44f, r.maxTemp!!, 0.01f)
+        assertEquals(30 * min, r.maxTempAt)
+        assertEquals(30 * min, r.screenOnMs)
+        assertEquals(60 * min, r.chargingMs)
+        assertEquals(min, r.hotMs)
+        assertEquals(10, r.usedPct)   // 80 → 70
+        assertEquals(9, r.chargedPct) // 70 → 79
+        assertEquals("game", r.topApps.first().app)
+    }
+
+    @Test fun downsampleKeepsShape() {
+        val pts = (0 until 10_000).map { it.toLong() to (it % 100).toFloat() }
+        val d = Analysis.downsample(pts, 0, 10_000, 100)
+        assertEquals(100, d.size)
+        assertEquals(49.5f, d[0].second, 0.01f)
+        assertEquals(pts.take(50), Analysis.downsample(pts.take(50), 0, 10_000, 100))
+    }
+
+    @Test fun alertsFireOnceAndRearm() {
+        val cfg = AlertConfig(true, 42f, true, 40f, true, 80)
+        val a = AlertLogic()
+        assertEquals(listOf(AlertKind.Hot), a.check(s(0, temp = 43f), cfg))
+        assertEquals(emptyList<AlertKind>(), a.check(s(min, temp = 44f), cfg))
+        a.check(s(2 * min, temp = 39f), cfg)                                   // cooled down: armed again
+        assertEquals(emptyList<AlertKind>(), a.check(s(3 * min, temp = 43f), cfg)) // but within 30 min
+        a.check(s(10 * min, temp = 39f), cfg)
+        assertEquals(listOf(AlertKind.Hot), a.check(s(40 * min, temp = 43f), cfg))
+
+        val b = AlertLogic()
+        assertEquals(emptyList<AlertKind>(), b.check(s(0, level = 70, plugged = true, temp = 30f), cfg))
+        assertEquals(listOf(AlertKind.ChargeTarget), b.check(s(min, level = 80, plugged = true, temp = 30f), cfg))
+        assertEquals(emptyList<AlertKind>(), b.check(s(2 * min, level = 81, plugged = true, temp = 30f), cfg))
+        assertEquals(listOf(AlertKind.ChargingHot), b.check(s(3 * min, level = 82, plugged = true, temp = 41f), cfg))
+
+        val off = AlertLogic()
+        assertEquals(emptyList<AlertKind>(), off.check(s(0, temp = 50f), cfg.copy(hot = false)))
+    }
+
+    @Test fun csvEscapes() {
+        assertEquals("plain", Csv.field("plain"))
+        assertEquals("\"a,b\"", Csv.field("a,b"))
+        assertEquals("\"say \"\"hi\"\"\"", Csv.field("say \"hi\""))
+        val out = StringBuilder()
+        Csv.write(listOf(s(0, app = "com.x,y")), out)
+        val lines = out.lines()
+        assertEquals(Csv.HEADER, lines[0])
+        assertTrue(lines[1].endsWith("\"com.x,y\""))
+        assertEquals(Csv.HEADER.split(',').size, lines[1].replace("\"com.x,y\"", "app").split(',').size)
+    }
+
+    @Test fun benchWorkIsDeterministic() {
+        val a = BenchMath.workUnit(7, IntArray(BenchMath.SCRATCH))
+        val b = BenchMath.workUnit(7, IntArray(BenchMath.SCRATCH))
+        assertEquals(a, b)
+        assertFalse(a == BenchMath.workUnit(8, IntArray(BenchMath.SCRATCH)))
+    }
+
+    @Test fun stability() {
+        val pts = listOf(10, 100, 90, 80).mapIndexed { i, v -> BenchMath.ThrottlePoint(i * 5, v, 30f + i, 0, null) }
+        val st = BenchMath.stability(pts)!!
+        assertEquals(100, st.peak); assertEquals(80, st.lowest); assertEquals(80, st.percent); assertEquals(33f, st.maxTemp, 0.01f)
+        assertNull(BenchMath.stability(emptyList()))
+        assertNotNull(BenchMath.stability(pts.take(1)))
+    }
+
+    @Test fun versions() {
+        assertTrue(Versions.isNewer("1.0.10", "1.0.9"))
+        assertFalse(Versions.isNewer("v1.0.0", "1.0.0"))
+    }
+}

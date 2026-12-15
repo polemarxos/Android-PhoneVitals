@@ -1,0 +1,102 @@
+package com.polemarxos.phonevitals.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.polemarxos.phonevitals.monitor.Permissions
+import com.polemarxos.phonevitals.update.Updater
+
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    vm.prefsTick
+    val p = vm.prefs
+    val ctx = LocalContext.current
+    val uri = LocalUriHandler.current
+    var confirmClear by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Section("Logging") {
+            SwitchRow("Background log", "Records temperature, battery and the app on screen", p.logging) { vm.setLogging(it) }
+            Choice("Sample every", listOf(1, 2, 5, 10), p.intervalMin, { "$it min" }) { vm.setInterval(it) }
+            Choice("Keep data for", listOf(7, 30, 90, 365), p.retentionDays, { if (it == 365) "1 year" else "$it days" }) { vm.setRetention(it) }
+            SwitchRow("Start when the phone starts", null, p.startAtBoot) { v -> vm.update { startAtBoot = v } }
+            Hint("Uses about 2 MB of storage per month and well under 1% battery per day. Identical readings while the phone sleeps are skipped.")
+        }
+        Section("Alerts") {
+            SwitchRow("Phone too hot", "Above ${p.hotC} °C", p.alertHot) { v -> vm.update { alertHot = v } }
+            Choice(null, listOf(38, 40, 42, 44, 46), p.hotC, { "$it °C" }) { v -> vm.update { hotC = v } }
+            SwitchRow("Charging too hot", "Above ${p.chargingHotC} °C while on the charger", p.alertChargingHot) { v -> vm.update { alertChargingHot = v } }
+            Choice(null, listOf(36, 38, 40, 42), p.chargingHotC, { "$it °C" }) { v -> vm.update { chargingHotC = v } }
+            SwitchRow("Charge limit reminder", "Tells you to unplug at ${p.targetPct}%", p.alertTarget) { v -> vm.update { alertTarget = v } }
+            Choice(null, listOf(80, 85, 90, 100), p.targetPct, { "$it%" }) { v -> vm.update { targetPct = v } }
+            Hint("Alerts are checked at each sample, so they come up to ${p.intervalMin} min late.")
+        }
+        Section("Live overlay") {
+            SwitchRow("Show over other apps", "Temperature, power and CPU clock in a small box, also over games. Drag it to move it.", p.overlay) { vm.setOverlay(it) }
+            if (!vm.perms.overlay) Hint("Needs “Display over other apps”; you'll be asked when you turn it on.")
+            Hint("Android doesn't let apps read other apps' frame rate (FPS) without root, so the overlay shows the CPU clock instead.")
+        }
+        Section("Battery") {
+            var text by remember { mutableStateOf(if (p.designMah > 0) p.designMah.toString() else "") }
+            OutlinedTextField(
+                value = text,
+                onValueChange = { v ->
+                    text = v.filter { it.isDigit() }.take(5)
+                    val n = text.toIntOrNull() ?: 0
+                    vm.update { designMah = if (n in 500..30_000) n else 0 }
+                },
+                label = { Text("Design capacity (mAh)") },
+                placeholder = { Text("Automatic") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Hint("Leave empty to use what Android knows. Type the number from the phone's specifications if the health looks wrong.")
+        }
+        Section("Phone settings") {
+            Hint("If logging stops by itself, the system is closing the app. Allow these:")
+            TextButton(onClick = { Permissions.openBatteryOptimization(ctx) }) { Text("Battery: no restrictions") }
+            if (Permissions.isXiaomi) TextButton(onClick = { Permissions.openAutostart(ctx) }) { Text("Autostart (Xiaomi)") }
+            TextButton(onClick = { Permissions.openUsageAccess(ctx) }) { Text("Usage access") }
+            TextButton(onClick = { Permissions.openNotificationSettings(ctx) }) { Text("Notifications") }
+            TextButton(onClick = { Permissions.openAppDetails(ctx) }) { Text("All app settings") }
+        }
+        Section("Data") {
+            LabelRow("Samples stored", "${vm.storedCount}")
+            TextButton(onClick = { confirmClear = true }) { Text("Clear the log", color = MaterialTheme.colorScheme.error) }
+        }
+        Section("About") {
+            Text("PhoneVitals ${Updater.currentVersion}", style = MaterialTheme.typography.bodyMedium)
+            Hint("Temperature and battery log, what heats the phone, battery health, system info and benchmarks. Everything stays on the phone.")
+            SwitchRow("Check for updates at start", null, p.checkUpdates) { v -> vm.update { checkUpdates = v } }
+            TextButton(onClick = { vm.checkForUpdate(manual = true) }) { Text("Check for updates now") }
+            TextButton(onClick = { uri.openUri("https://github.com/${Updater.REPO}") }) { Text("github.com/${Updater.REPO}") }
+        }
+    }
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("Clear the log?") },
+        text = { Text("All logged temperatures and battery readings are deleted. Benchmark results stay.") },
+        confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearLog() }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+    )
+}

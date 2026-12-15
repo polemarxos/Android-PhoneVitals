@@ -1,0 +1,131 @@
+package com.polemarxos.phonevitals.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+val Green = Color(0xFF22C55E)
+val Sky = Color(0xFF60A5FA)
+val Orange = Color(0xFFF97316)
+val Amber = Color(0xFFFFC94A)
+val Red = Color(0xFFFF6B6B)
+val Violet = Color(0xFFB794F6)
+
+val AppColors = darkColorScheme(
+    primary = Green,
+    onPrimary = Color(0xFF00290F),
+    primaryContainer = Color(0xFF0F3D22),
+    onPrimaryContainer = Color(0xFFB7F5CB),
+    secondary = Sky,
+    secondaryContainer = Color(0xFF1C3150),
+    onSecondaryContainer = Color(0xFFD5E6FF),
+    tertiary = Orange,
+    background = Color(0xFF0B1020),
+    surface = Color(0xFF0B1020),
+    surfaceContainer = Color(0xFF141A2B),
+    surfaceContainerLow = Color(0xFF0F1526),
+    surfaceContainerHigh = Color(0xFF1B2236),
+    surfaceContainerHighest = Color(0xFF232B41),
+    error = Red,
+)
+
+@Composable
+fun Section(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    ElevatedCard(modifier.fillMaxWidth(), colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                action?.invoke()
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun LabelRow(label: String, value: String, valueColor: Color = MaterialTheme.colorScheme.secondary) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Text(label, Modifier.weight(0.45f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text(value, Modifier.weight(0.55f), style = MaterialTheme.typography.bodyMedium, color = valueColor)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> Choice(label: String?, options: List<T>, selected: T, text: (T) -> String = { it.toString() }, onSelect: (T) -> Unit) {
+    Column {
+        if (label != null) Text(label, style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(text(o)) }) }
+        }
+    }
+}
+
+@Composable
+fun SwitchRow(label: String, hint: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked, onChange, enabled = enabled)
+    }
+}
+
+@Composable
+fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+fun BigValue(value: String, label: String, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+fun tempColor(t: Float, hot: Int): Color = when {
+    t >= hot -> Red
+    t >= hot - 4 -> Amber
+    else -> Green
+}
+
+fun fmt1(v: Float) = String.format(Locale.US, "%.1f", v)
+
+fun timeText(t: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(t))
+fun dateTimeText(t: Long): String = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(t))
+fun dayText(t: Long): String = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(t))
+
+fun durationText(ms: Long): String {
+    val m = ms / 60_000
+    return when {
+        m >= 60 -> "${m / 60} h ${m % 60} min"
+        else -> "$m min"
+    }
+}

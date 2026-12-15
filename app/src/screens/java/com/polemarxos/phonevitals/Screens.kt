@@ -1,0 +1,136 @@
+package com.polemarxos.phonevitals
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.polemarxos.phonevitals.bench.FullResult
+import com.polemarxos.phonevitals.bench.ThrottleResult
+import com.polemarxos.phonevitals.core.BenchMath
+import com.polemarxos.phonevitals.core.Sample
+import com.polemarxos.phonevitals.sysinfo.InfoSection
+import com.polemarxos.phonevitals.sysinfo.SystemInfo
+import com.polemarxos.phonevitals.ui.App
+import com.polemarxos.phonevitals.ui.AppColors
+import com.polemarxos.phonevitals.ui.AppViewModel
+import com.polemarxos.phonevitals.ui.Tab
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.PI
+import kotlin.math.sin
+
+/**
+ * Renders the real screens with made-up data: store screenshots (store/screenshots/1-3.png) and a layout check
+ * at 320 dp with big text (build/layout/). `./gradlew testDebugUnitTest -Pscreenshots --tests '*Screens*'`
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-night-xxhdpi")
+class Screens {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val storeDir = System.getProperty("screenshots.dir") ?: "build/screenshots"
+
+    /** A day: a night on the charger, a morning commute, a gaming session at noon that heats the phone. */
+    private fun day(end: Long): List<Sample> {
+        val min = 60_000L
+        val start = end - 24 * 60 * min
+        var level = 62.0
+        return (0 until 24 * 60).map { i ->
+            val t = start + i * min
+            val h = i / 60.0
+            val plugged = h in 1.0..6.5
+            val game = h in 13.0..14.2
+            val screen = !plugged && (h % 3 < 1.4 || game)
+            val app = when { game -> "com.supercell.clashroyale"; !screen -> null; h < 10 -> "com.google.android.youtube"; h < 18 -> "com.android.chrome"; else -> "org.telegram.messenger" }
+            val cur = when { plugged && level < 100 -> 2600 + (sin(i / 9.0) * 200).toInt(); plugged -> 20; game -> -1450; screen -> -380; else -> -45 }
+            level = (level + cur / 60.0 / 52.0).coerceIn(0.0, 100.0)
+            val temp = 29.0 + (if (game) 13.5 * (1 - kotlin.math.exp(-(h - 13) * 4)) else 0.0) + (if (plugged && level < 95) 5.0 else 0.0) +
+                (if (screen) 2.0 else 0.0) + sin(i / 37.0 * PI) * 0.6
+            Sample(t, level.toInt(), temp.toFloat(), 4100 + (level * 3).toInt(), cur, plugged, if (plugged) 1 else 0,
+                if (temp > 41) 2 else if (temp > 38) 1 else 0, screen, (temp + if (game) 18 else 6).toFloat(), (level * 50_000).toLong(), app)
+        }
+    }
+
+    private fun vm(): AppViewModel {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        return AppViewModel(app).also { it.previewOnly = true; it.prefs.checkUpdates = false }
+    }
+
+    private fun shoot(file: String, fontScale: Float = 1f, setup: (AppViewModel) -> Unit) {
+        val vm = vm()
+        setup(vm)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
+                MaterialTheme(colorScheme = AppColors) { App(vm) }
+            }
+        }
+        repeat(10) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage(file)
+    }
+
+    private fun monitor(vm: AppViewModel) {
+        val s = day(System.currentTimeMillis())
+        vm.tab = Tab.Monitor
+        vm.setPreviewData(s, s.last().copy(tempC = 33.4f, level = 71, currentMa = -412, screenOn = true))
+    }
+
+    private fun apps(vm: AppViewModel) {
+        monitor(vm)
+        vm.tab = Tab.Apps
+    }
+
+    private fun bench(vm: AppViewModel) {
+        vm.tab = Tab.Bench
+        val now = System.currentTimeMillis()
+        val pts = (1..120).map { i ->
+            val sec = i * 5
+            val throttle = if (sec < 150) 1.0 else 0.78 + 0.05 * sin(sec / 40.0)
+            BenchMath.ThrottlePoint(sec, (4800 * throttle).toInt(), (31 + 14 * (1 - kotlin.math.exp(-sec / 220.0))).toFloat(), if (sec > 300) 1 else 0,
+                (55 + 38 * (1 - kotlin.math.exp(-sec / 90.0))).toFloat())
+        }
+        vm.setPreviewBench(
+            listOf(FullResult(now - 3_600_000, 1890, 6420, 2650, 265.0, 2140, 21.4, 1830, 1650.0, 2010.0, 31.2f, 37.8f),
+                FullResult(now - 9 * 86_400_000L, 1870, 6380, 2610, 261.0, 2100, 21.0, 1800, 1600.0, 2000.0, 30.1f, 36.9f)),
+            listOf(ThrottleResult(now - 7_200_000, 10, pts)),
+        )
+    }
+
+    private fun system(vm: AppViewModel) {
+        vm.tab = Tab.System
+        monitor(vm)
+        vm.tab = Tab.System
+        vm.setPreviewSystem(
+            listOf(InfoSection("Device", listOf("Model" to "Xiaomi 17 Ultra", "Android" to "16 (API 36)", "System" to "HyperOS 3.0", "Security patch" to "2026-11-01"))),
+            SystemInfo.BatteryInfo(71, "Discharging", "Good", "Li-poly", 33.4f, 4313, "Not plugged in", 214, 3_600_000, 5810, 6000, false, null),
+        )
+    }
+
+    @Test fun a1_monitor() = shoot("$storeDir/1.png") { monitor(it) }
+    @Test fun a2_apps() = shoot("$storeDir/2.png") { apps(it) }
+    @Test fun a3_bench() = shoot("$storeDir/3.png") { bench(it) }
+
+    // Layout check: narrow phone with large text
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b1_monitor() = shoot("build/layout/monitor.png", 1.3f) { monitor(it) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b2_apps() = shoot("build/layout/apps.png", 1.3f) { apps(it) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b3_bench() = shoot("build/layout/bench.png", 1.3f) { bench(it) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b4_system() = shoot("build/layout/system.png", 1.3f) { system(it) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun b5_settings() = shoot("build/layout/settings.png", 1.3f) { it.showSettings = true }
+}

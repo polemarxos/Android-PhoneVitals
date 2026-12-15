@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.PhoneVitals" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0B1020</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="ic_bg">#FF0F172A</color>
+</resources>
