@@ -107,7 +107,9 @@ class LoggerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PAUSE -> { Prefs(this).logging = false; stopSelf(); return START_NOT_STICKY }
-            ACTION_SAMPLE_NOW -> {
+            ACTION_SAMPLE_NOW, ACTION_HIDE -> {
+                // Hide: logging keeps running, only the notification goes away (Android 13+; older Android minimizes it)
+                if (intent.action == ACTION_HIDE) Prefs(this).notifMode = if (android.os.Build.VERSION.SDK_INT >= 33) 2 else 1
                 // Settings changed: post the notification again (its channel may have changed), restart the loop.
                 try {
                     ServiceCompat.startForeground(this, Notifications.LOGGER_ID, notification(latest), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
@@ -200,7 +202,7 @@ class LoggerService : Service() {
 
     private fun notification(s: Sample?): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val pause = PendingIntent.getService(this, 1, Intent(this, LoggerService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE)
+        val hide = PendingIntent.getService(this, 1, Intent(this, LoggerService::class.java).setAction(ACTION_HIDE), PendingIntent.FLAG_IMMUTABLE)
         val title = if (s == null) "Logging phone vitals" else buildString {
             append(String.format(Locale.US, "Battery %.1f °C", s.tempC))
             s.cpuTempC?.let { append(String.format(Locale.US, " · CPU %.0f °C", it)) }
@@ -216,13 +218,14 @@ class LoggerService : Service() {
             .setContentText(text)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setContentIntent(open)
-            .addAction(0, "Pause", pause)
+            .addAction(0, if (android.os.Build.VERSION.SDK_INT >= 33) "Hide notification" else "Minimize", hide)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
     companion object {
         const val ACTION_PAUSE = "com.polemarxos.phonevitals.PAUSE"
+        const val ACTION_HIDE = "com.polemarxos.phonevitals.HIDE"
         const val ACTION_SAMPLE_NOW = "com.polemarxos.phonevitals.SAMPLE_NOW"
         const val ACTION_WAKE = "com.polemarxos.phonevitals.WAKE"
         /** Deep-sleep wake-up: just over the 15-minute keep-alive (so the reading is stored), well under the 30-minute gap limit. */

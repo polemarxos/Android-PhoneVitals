@@ -1,5 +1,9 @@
 # Changes
 
+## 1.8.2
+- The logging notification's *Pause* button is replaced by *Hide notification*: one tap hides it and logging keeps running (Android 13+; older Android minimizes it). Show it again in Settings → Logging notification. Pause logging from the app.
+- Settings explains how the log is written: readings are kept in memory and saved in one small batch every 10 minutes, so storage wear is negligible.
+
 ## 1.8.1
 - Fixed: the online ranking (and Compare phones) showed Xiaomi's model number (e.g. "2512BPNDAG") instead of the phone's name. The app now reads the marketing name ("Xiaomi 17 Ultra"); System shows both.
 - New score scale: every part of the benchmark is 1 000 points on a Xiaomi 17 Ultra, so CPU, graphics, memory and storage weigh the same (before, the CPU scores were so large that the total was almost only the CPU). A Xiaomi 17 Ultra scores about 5 000 in total.

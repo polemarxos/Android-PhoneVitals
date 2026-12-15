@@ -71,12 +71,12 @@ fun SettingsScreen(vm: AppViewModel) {
             Hint(when (p.notifMode) {
                 1 -> "No icon in the status bar; still in the pulled-down list (at the bottom, small)."
                 2 -> "Not shown at all. Logging keeps running; Android lists PhoneVitals under active apps in the pulled-down quick settings."
-                else -> "Shows battery, CPU and GPU temperature, % and current, with a Pause button."
+                else -> "Shows battery, CPU and GPU temperature, % and current. Its Hide button hides it; show it again here."
             })
             if (p.notifMode != 2) Choice("Notification refresh", listOf(0, 10, 5), p.notifRefreshSec,
                 { when (it) { 0 -> "With each reading"; else -> "Every $it s, screen on" } }) { v -> vm.update { notifRefreshSec = v }; vm.applyNotifRefresh() }
             if (p.notifMode != 2) Hint("Faster refresh only updates the notification while the screen is on (not saved to the log); it stops when the screen turns off, so it doesn't cost battery while the phone sleeps.")
-            Hint("Uses about 2 MB of storage per month and well under 1% battery per day. Identical readings while the phone sleeps are skipped. A summary of every day is kept forever (Logs tab).")
+            Hint("Readings are kept in memory and written to storage in one small batch every 10 minutes, so storage wear is negligible (about 2 MB a month). Well under 1% battery per day. Identical readings while the phone sleeps are skipped. A summary of every day is kept forever (Logs tab).")
         }
         Section("Alerts") {
             SwitchRow("Phone too hot", "Above ${p.hotC} °C", p.alertHot) { v -> vm.update { alertHot = v } }
