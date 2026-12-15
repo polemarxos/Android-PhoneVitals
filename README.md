@@ -22,11 +22,11 @@ Temperature and battery log for Android: what heats the phone, battery health an
 
 **Home-screen widget:** battery, CPU and GPU temperature, level, current and watts; when it is tall enough also RAM and storage use with bars. Long-press the home screen → Widgets → PhoneVitals, then resize it.
 
-**Live overlay** (on by default): a small box over other apps (also games) with battery, CPU, GPU and camera temperature, power and CPU clock. Drag it to move it; it pauses while the screen is off. Turn it off in Settings or with *Stop* in its notification.
+**Live overlay** (on by default): a small box over other apps (also games) with battery, CPU, GPU and camera temperature (each labelled), current, power and CPU load. Drag it to move it; it pauses while the screen is off. Turn it off in Settings or with *Stop* in its notification.
 
 **Alerts:** phone too hot (default 42 °C), charging too hot (40 °C), charge limit reached (for example 80%), and the phone staying hot while one app is open (above 40 °C for 10 minutes). All adjustable in Settings.
 
-**Settings:** sample interval (1/2/5/10 min, plus an overnight wake-up about every 16 min in deep sleep), how long detailed readings are kept (7 days to 1 year; day summaries and charges are kept forever), start at boot, alerts, live overlay, battery design capacity, battery cells (1 or 2) and current unit (automatic, µA or mA), **Diagnostics** (every raw value the app reads, shareable as text), phone settings shortcuts (battery, autostart, usage access), **back up and restore** everything to a file (for example when moving to a new phone), clear the log (day summaries and charges kept unless you choose otherwise), updates.
+**Settings:** sample interval (1/2/5/10 min, plus an overnight wake-up about every 16 min in deep sleep), how long detailed readings are kept (7 days to 1 year; day summaries and charges are kept forever), start at boot, notification (shown, minimized or hidden), alerts, live overlay, battery design capacity, battery cells (1 or 2) and current unit (automatic, µA or mA), **Diagnostics** (every raw value the app reads, shareable as text), phone settings shortcuts (battery, autostart, usage access), **back up and restore** everything to a file (for example when moving to a new phone), clear the log (day summaries and charges kept unless you choose otherwise), updates.
 
 ## How it saves battery
 

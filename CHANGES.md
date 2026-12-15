@@ -1,5 +1,9 @@
 # Changes
 
+## 1.8.4
+- The live overlay now labels the battery temperature ("Battery 24.2°C"), like CPU, GPU and Camera.
+- Settings: "Logging notification" is now simply "Notification".
+
 ## 1.8.3
 - Fixed: *Hide notification* (and Settings → Logging notification → Hidden or Minimized) didn't remove the notification that was already shown. Android keeps a shown notification when it is posted again on a hidden channel; each mode now uses its own notification, and the old one is removed.
 

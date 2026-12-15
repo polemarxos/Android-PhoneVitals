@@ -131,7 +131,7 @@ class OverlayService : Service() {
                 val cpuT = s.cpuTempC
                 val cam = try { Thermal.temps().camera } catch (_: Exception) { null }
                 v.text = buildString {
-                    append(String.format(Locale.US, "%.1f°C  %+d mA  %.1f W", s.tempC, s.currentMa, s.watts))
+                    append(String.format(Locale.US, "Battery %.1f°C  %+d mA  %.1f W", s.tempC, s.currentMa, s.watts))
                     append('\n')
                     append("CPU ").append(load?.let { "$it%" } ?: "–")
                     if (cpuT != null) append(String.format(Locale.US, " %.0f°C", cpuT))
