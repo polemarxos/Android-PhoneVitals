@@ -234,7 +234,7 @@ private fun OnlineRanking(vm: AppViewModel) {
             if (mine != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigValue("#${pos + 1}", "of ${list.size} phones", Green, Modifier.weight(1f))
-                    BigValue("${mine.score}", "${mine.model} (median)", Sky, Modifier.weight(1f))
+                    BigValue("${mine.score}", "Model median", Sky, Modifier.weight(1f))
                     BigValue(myBest?.toString() ?: "–", "Your best", Violet, Modifier.weight(1f))
                 }
                 val others = vm.myModelRuns.filter { !it.mine }.map { it.total }

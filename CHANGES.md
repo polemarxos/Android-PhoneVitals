@@ -1,5 +1,11 @@
 # Changes
 
+## 1.8.0
+- New: online benchmark ranking (Bench tab). After each benchmark the result is uploaded to the Agora server: phone maker, model, code name (e.g. "nezha"), Android version, app version and the scores, with a random id made for this install. No personal data, and the server keeps no IP address. Turn it off in Settings → About → Share benchmark results online.
+- The ranking lists every phone model by its median score (each phone counts once, with its best run), with CPU and GPU parts, and shows where your phone model stands.
+- My phone vs others: how your best result compares with other results from the same phone model.
+- Results that couldn't be sent (no internet) are sent later by themselves. Results from before 1.8.0 aren't sent: their storage read speed came from memory.
+
 ## 1.7.1
 - The live overlay stops reading while the screen is off and continues when it turns on.
 - With the screen off, the notification and widget are no longer refreshed at every reading (nobody sees them); they update as soon as the screen turns on.

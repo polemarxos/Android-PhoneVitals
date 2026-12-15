@@ -104,8 +104,8 @@ class Screens {
                 (55 + 38 * (1 - kotlin.math.exp(-sec / 90.0))).toFloat())
         }
         vm.setPreviewBench(
-            listOf(FullResult(now - 3_600_000, 1890, 6420, 2650, 265.0, 2140, 21.4, 1830, 1650.0, 2010.0, 31.2f, 37.8f),
-                FullResult(now - 9 * 86_400_000L, 1870, 6380, 2610, 261.0, 2100, 21.0, 1800, 1600.0, 2000.0, 30.1f, 36.9f)),
+            listOf(FullResult(now - 3_600_000, 1890, 6420, 2650, 265.0, 2140, 21.4, 1830, 1650.0, 2010.0, 31.2f, 37.8f, readCached = false),
+                FullResult(now - 9 * 86_400_000L, 1870, 6380, 2610, 261.0, 2100, 21.0, 1800, 1600.0, 2000.0, 30.1f, 36.9f, readCached = false)),
             listOf(ThrottleResult(now - 7_200_000, 10, pts)),
         )
         val me = com.polemarxos.phonevitals.bench.Online.device
