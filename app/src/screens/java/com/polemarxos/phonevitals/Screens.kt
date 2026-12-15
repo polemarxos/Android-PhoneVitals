@@ -222,7 +222,7 @@ class Screens {
         val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 7_400_000_000L, 11_600_000_000L, 108_000_000_000L, 490_000_000_000L)
         compose.setContent {
             androidx.compose.material3.MaterialTheme(colorScheme = AppColors) {
-                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(), vals, 42, false, {}) {}
+                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(items = com.polemarxos.phonevitals.core.WItem.DEFAULT.take(6), header = false), vals, 42, false, 198f to 290f, {}) {}
             }
         }
         compose.onRoot().captureRoboImage("build/layout/widget_setup.png")
