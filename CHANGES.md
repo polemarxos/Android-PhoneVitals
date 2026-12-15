@@ -1,5 +1,8 @@
 # Changes
 
+## 1.2.1
+- Fixed: the Battery wear graph showed separate dots instead of a line.
+
 ## 1.2.0
 - New: home-screen widget with battery, CPU and GPU temperature, level and current (long-press the home screen → Widgets → PhoneVitals).
 - New: Logs → Charging: every charge with start and end %, top speed in watts, hottest temperature, time taken and time per 10%. Kept forever.

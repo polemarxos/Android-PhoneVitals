@@ -344,7 +344,7 @@ private fun BatteryWear(vm: AppViewModel) {
                         val from = pts.first().first; val to = maxOf(pts.last().first + 86_400_000L, from + 7 * 86_400_000L)
                         LineChart(listOf(Series("mAh", pts.map { it.first to it.second.toFloat() }, Green)), from, to, { "${it.toInt()}" },
                             xLabel = { java.text.SimpleDateFormat("d MMM", Locale.getDefault()).format(java.util.Date(it)) },
-                            yMin = design?.let { it * 0.7f }, yMax = design?.toFloat())
+                            yMin = design?.let { it * 0.7f }, yMax = design?.toFloat(), joinGapMs = 14 * 86_400_000L)
                         // A week of estimates is less noisy than one day.
                         val firstWeek = pts.take(7).map { it.second }.average()
                         val lastWeek = pts.takeLast(7).map { it.second }.average()

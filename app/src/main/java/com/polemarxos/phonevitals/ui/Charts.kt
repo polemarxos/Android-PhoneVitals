@@ -53,10 +53,12 @@ fun LineChart(
     yMax: Float? = null,
     xLabel: (Long) -> String = ::timeText,
     zeroLine: Boolean = false,
+    /** Points further apart than this are not joined; null = the logger's gap rule. */
+    joinGapMs: Long? = null,
 ) {
     val buckets = 240
     val shown = remember(series, from, to) { series.map { it.copy(points = Analysis.downsample(it.points, from, to, buckets)) } }
-    val gap = max(Analysis.MAX_GAP_MS, ((to - from) / buckets * 2.5).toLong())
+    val gap = joinGapMs ?: max(Analysis.MAX_GAP_MS, ((to - from) / buckets * 2.5).toLong())
     val measurer = rememberTextMeasurer()
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
