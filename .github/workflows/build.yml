@@ -40,6 +40,12 @@ jobs:
           mkdir dist
           cp app/build/outputs/apk/release/*-release.apk dist/PhoneVitals.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+
+      # Store screenshots of this exact version (attached to the release; tools/publish_agora.py puts them in Agora)
+      - name: Screenshots
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest -Pscreenshots --tests '*Screens*'
+          for i in 1 2 3; do cp store/screenshots/$i.png dist/screenshot-$i.png; done
           ls -la dist
 
       - uses: actions/upload-artifact@v4
@@ -78,7 +84,7 @@ jobs:
           sed -i '1i ## What'"'"'s new' notes.md
           printf '\n### Install\nDownload **PhoneVitals.apk** (Android 10 or newer). Once installed, the app finds and installs new versions by itself.\n' >> notes.md
           gh release create "$tag" --target "$GITHUB_SHA" --title "PhoneVitals $VERSION" \
-            --notes-file notes.md --draft dist/PhoneVitals.apk dist/SHA256SUMS.txt
+            --notes-file notes.md --draft dist/PhoneVitals.apk dist/SHA256SUMS.txt dist/screenshot-*.png
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$tag\") | .id")
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=true >/dev/null
           echo "Published $tag"

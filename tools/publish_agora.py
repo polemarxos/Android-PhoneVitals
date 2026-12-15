@@ -16,6 +16,7 @@ import argparse, datetime, json, os, re, shutil, subprocess, sys, zipfile
 
 ID = "PhoneVitals"
 PACKAGE = "com.polemarxos.phonevitals"
+REPO = "polemarxos/Android-PhoneVitals"
 RAW = "https://raw.githubusercontent.com/polemarxos/BoardGames-Android/main"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_APK = 100 * 1024 * 1024
@@ -52,13 +53,54 @@ def apk_info(apk):
             re.search(r"versionName='([^']+)'", b).group(1))
 
 
+def release_screens(version):
+    """Downloads screenshot-1..3.png of release v<version> (made by the Build workflow) into a temporary folder."""
+    import tempfile
+    rel = json.loads(sh("gh", "api", f"repos/{REPO}/releases/tags/v{version}"))
+    assets = {x["name"]: x["id"] for x in rel.get("assets", [])}
+    d = tempfile.mkdtemp(prefix="pv-screens-")
+    for i in (1, 2, 3):
+        name = f"screenshot-{i}.png"
+        if name not in assets:
+            sys.exit(f"Release v{version} has no {name}: wait for the Build workflow, or pass --screens")
+        data = subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{REPO}/releases/assets/{assets[name]}"],
+                              check=True, capture_output=True).stdout
+        open(os.path.join(d, f"{i}.png"), "wb").write(data)
+    return d
+
+
+def images_only(store, screens, dry):
+    """Refreshes Images/<Id>/ and the icon without publishing a new version."""
+    from PIL import Image
+    sh("git", "pull", "--ff-only", cwd=store)
+    img_dir = os.path.join(store, "Images", ID)
+    os.makedirs(img_dir, exist_ok=True)
+    for i in (1, 2, 3):
+        Image.open(os.path.join(screens, f"{i}.png")).convert("RGB").save(os.path.join(img_dir, f"{i}.jpg"), quality=88)
+    shutil.copyfile(os.path.join(HERE, "store/icon-512.png"), os.path.join(store, "Icons", f"{ID}.png"))
+    sh("git", "add", f"Images/{ID}", f"Icons/{ID}.png", cwd=store)
+    if not sh("git", "diff", "--cached", "--name-only", cwd=store):
+        print("Screenshots already up to date"); return
+    if dry:
+        print(sh("git", "diff", "--cached", "--stat", cwd=store)); sh("git", "reset", "-q", cwd=store); return
+    sh("git", "commit", "-q", "-m", f"{ID}: new screenshots", cwd=store)
+    sh("git", "push", "-q", cwd=store)
+    print("Screenshots updated")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--store", required=True)
     ap.add_argument("--apk", required=True)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--images-only", action="store_true",
+                    help="only refresh the screenshots and icon of the version already in the store")
+    ap.add_argument("--screens", help="folder with 1.png-3.png (default: the screenshots attached to the GitHub release)")
     a = ap.parse_args()
     store = os.path.abspath(a.store)
+    screens = a.screens or release_screens(app_version()[0])
+    if a.images_only:
+        return images_only(store, screens, a.dry_run)
 
     name, code = app_version()
     pkg, apk_code, apk_name = apk_info(a.apk)
@@ -92,8 +134,7 @@ def main():
     os.makedirs(img_dir, exist_ok=True)
     from PIL import Image
     for i in (1, 2, 3):
-        Image.open(os.path.join(HERE, f"store/screenshots/{i}.png")).convert("RGB").save(
-            os.path.join(img_dir, f"{i}.jpg"), quality=88)
+        Image.open(os.path.join(screens, f"{i}.png")).convert("RGB").save(os.path.join(img_dir, f"{i}.jpg"), quality=88)
 
     # Changelog: newest first; keep entries already published, add the new version on top.
     log_path = os.path.join(store, "changelogs", f"{ID}.json")

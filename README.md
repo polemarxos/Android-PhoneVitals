@@ -40,6 +40,6 @@ Get `PhoneVitals.apk` from [Releases](../../releases) (Android 10 or newer). The
 Store screenshots and a layout check (narrow phone, large text) are rendered with Robolectric:
 `./gradlew testDebugUnitTest -Pscreenshots --tests '*Screens*'` → `store/screenshots/1-3.png`, `app/build/layout/` (or run the *Screenshots* workflow on GitHub). The icon is drawn by `tools/make_icon.py`.
 
-Releases: raise `appVersion` and `appVersionCode` (+1) in `app/build.gradle.kts`, add a section at the top of `CHANGES.md`, push to `main`. GitHub Actions builds, tests and publishes the release when that version has none yet. `tools/publish_agora.py` puts the version in the Agora store.
+Releases: raise `appVersion` and `appVersionCode` (+1) in `app/build.gradle.kts`, add a section at the top of `CHANGES.md`, push to `main`. GitHub Actions builds, tests and publishes the release when that version has none yet. The same run renders the store screenshots of that version and attaches them to the release (`screenshot-1..3.png`). `tools/publish_agora.py` puts every version in the Agora store with those screenshots (`--images-only` refreshes just the screenshots).
 
 The release key is `keystore/release.jks` (every version must be signed with it so updates install over the old one).
