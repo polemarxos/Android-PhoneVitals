@@ -1,5 +1,8 @@
 # Changes
 
+## 1.0.2
+- Fixed: the "Health" label in Battery health was cut off on narrow phones with large text.
+
 ## 1.0.1
 - Fixed: on narrow phones or with large text, big values (temperature, current) were cut off, tab names broke over two lines and an app's battery drain could be hidden. Text now shrinks to fit.
 

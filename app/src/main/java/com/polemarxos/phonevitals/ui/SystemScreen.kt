@@ -51,7 +51,7 @@ private fun BatteryHealth(vm: AppViewModel) {
         if (b == null) { Hint("Reading…"); return@Section }
         val h = b.healthPct
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigValue(h?.let { "$it%" } ?: "–", "Health (estimate)", when { h == null -> MaterialTheme.colorScheme.onSurfaceVariant; h >= 85 -> Green; h >= 70 -> Amber; else -> Red }, Modifier.weight(1f))
+            BigValue(h?.let { "$it%" } ?: "–", "Health", when { h == null -> MaterialTheme.colorScheme.onSurfaceVariant; h >= 85 -> Green; h >= 70 -> Amber; else -> Red }, Modifier.weight(1f))
             BigValue(b.nowMah?.let { "$it mAh" } ?: "–", "Holds now", Sky, Modifier.weight(1f))
             BigValue(b.cycles?.toString() ?: "–", "Charge cycles", Violet, Modifier.weight(1f))
         }
