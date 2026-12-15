@@ -66,6 +66,16 @@ fun SettingsScreen(vm: AppViewModel) {
             Choice("Sample every", listOf(1, 2, 5, 10), p.intervalMin, { "$it min" }) { vm.setInterval(it) }
             Choice("Keep detailed readings for", listOf(7, 30, 90, 365), p.retentionDays, { if (it == 365) "1 year" else "$it days" }) { vm.setRetention(it) }
             SwitchRow("Start when the phone starts", null, p.startAtBoot) { v -> vm.update { startAtBoot = v } }
+            val modes = if (android.os.Build.VERSION.SDK_INT >= 33) listOf(0, 1, 2) else listOf(0, 1)
+            Choice("Logging notification", modes, p.notifMode, { when (it) { 0 -> "Shown"; 1 -> "Minimized"; else -> "Hidden" } }) { v -> vm.update { notifMode = v }; vm.applyNotifRefresh() }
+            Hint(when (p.notifMode) {
+                1 -> "No icon in the status bar; still in the pulled-down list (at the bottom, small)."
+                2 -> "Not shown at all. Logging keeps running; Android lists PhoneVitals under active apps in the pulled-down quick settings."
+                else -> "Shows battery, CPU and GPU temperature, % and current, with a Pause button."
+            })
+            if (p.notifMode != 2) Choice("Notification refresh", listOf(0, 10, 5), p.notifRefreshSec,
+                { when (it) { 0 -> "With each reading"; else -> "Every $it s, screen on" } }) { v -> vm.update { notifRefreshSec = v }; vm.applyNotifRefresh() }
+            if (p.notifMode != 2) Hint("Faster refresh only updates the notification while the screen is on (not saved to the log); it stops when the screen turns off, so it doesn't cost battery while the phone sleeps.")
             Hint("Uses about 2 MB of storage per month and well under 1% battery per day. Identical readings while the phone sleeps are skipped. A summary of every day is kept forever (Logs tab).")
         }
         Section("Alerts") {

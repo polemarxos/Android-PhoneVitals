@@ -425,6 +425,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setInterval(m: Int) { prefs.intervalMin = m; if (LoggerService.running) LoggerService.sampleNow(ctx); changed() }
 
+    /** The logger picks up the new notification refresh at once. */
+    fun applyNotifRefresh() { if (LoggerService.running) LoggerService.sampleNow(ctx) }
+
     fun setRetention(d: Int) {
         prefs.retentionDays = d; changed()
         viewModelScope.launch(Dispatchers.IO) {

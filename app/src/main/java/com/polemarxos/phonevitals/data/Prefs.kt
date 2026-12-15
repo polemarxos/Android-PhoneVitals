@@ -41,6 +41,12 @@ class Prefs(context: Context) {
     /** The unit was chosen by hand in Settings (never changed by detection). */
     var currentUnitManual: Boolean get() = b("currentUnitManual", false); set(v) = setB("currentUnitManual", v)
 
+    /** Extra notification refresh while the screen is on, in seconds; 0 = only with each reading. */
+    var notifRefreshSec: Int get() = i("notifRefreshSec", 10); set(v) = setI("notifRefreshSec", v)
+
+    /** Logging notification: 0 = shown, 1 = minimized (no status-bar icon), 2 = hidden (Android 13+). */
+    var notifMode: Int get() = i("notifMode", 0).let { if (it == 2 && android.os.Build.VERSION.SDK_INT < 33) 1 else it }; set(v) = setI("notifMode", v)
+
     var checkUpdates: Boolean get() = b("checkUpdates", true); set(v) = setB("checkUpdates", v)
     /** Battery design capacity typed by the user; 0 = use the value Android knows. */
     var designMah: Int get() = i("designMah", 0); set(v) = setI("designMah", v)

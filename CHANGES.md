@@ -1,5 +1,9 @@
 # Changes
 
+## 1.5.0
+- The logging notification refreshes every 10 seconds while the screen is on (Settings → Logging → Notification refresh: with each reading, every 10 s or every 5 s). These quick updates aren't saved to the log and stop when the screen turns off, so they cost no battery while the phone sleeps.
+- New setting to hide the logging notification: Shown, Minimized (no icon in the status bar) or Hidden (Android 13 and newer). Logging keeps running; alerts still show.
+
 ## 1.4.0
 - Fixed: an idle phone drawing under 20 mA (screen off at night) could be logged as drawing 1–20 A, because the unit was guessed per reading. The app now learns once whether this phone reports µA or mA (Settings → Battery to set it by hand). Readings already logged that way are corrected and the day summaries rebuilt.
 - Better overnight logging: a wake-up allowed in deep sleep takes a reading about every 16 minutes, so nights no longer have hour-long gaps.

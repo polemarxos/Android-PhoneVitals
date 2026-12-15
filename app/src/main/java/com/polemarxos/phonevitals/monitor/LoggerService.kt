@@ -43,6 +43,38 @@ class LoggerService : Service() {
     private var lastFlush = System.currentTimeMillis()
     private var lastClean = 0L
     private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var fastJob: Job? = null
+    private var widgetAt = 0L
+
+    /**
+     * Quick refresh of the notification (and every minute the widget) while the screen is on. Not saved to the log.
+     * Stopped as soon as the screen turns off, so it never wakes a sleeping phone.
+     */
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.action == Intent.ACTION_SCREEN_ON) startFast() else stopFast()
+        }
+    }
+
+    private fun startFast() {
+        val prefs = Prefs(this)
+        if (prefs.notifRefreshSec <= 0 || prefs.notifMode == 2 || fastJob?.isActive == true) return
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        fastJob = scope.launch {
+            val sampler = Sampler(this@LoggerService)
+            while (isActive) {
+                val sec = prefs.notifRefreshSec
+                if (sec <= 0 || pm?.isInteractive == false) break
+                delay(sec * 1000L)
+                val s = try { sampler.read(withApp = false) } catch (_: Exception) { null } ?: continue
+                Notifications.notify(this@LoggerService, Notifications.LOGGER_ID, notification(s))
+                val now = System.currentTimeMillis()
+                if (now - widgetAt >= 60_000L) { widgetAt = now; try { Widget.update(this@LoggerService, s) } catch (_: Exception) {} }
+            }
+        }
+    }
+
+    private fun stopFast() { fastJob?.cancel(); fastJob = null }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -56,12 +88,22 @@ class LoggerService : Service() {
             stopSelf(); return
         }
         running = true
+        try {
+            val f = android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) }
+            registerReceiver(screenReceiver, f)
+        } catch (_: Exception) {}
+        if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == true) startFast()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PAUSE -> { Prefs(this).logging = false; stopSelf(); return START_NOT_STICKY }
-            ACTION_SAMPLE_NOW -> { job?.cancel(); job = null }
+            ACTION_SAMPLE_NOW -> {
+                // Settings changed: post the notification again (its channel may have changed), restart the loop.
+                try {
+                    ServiceCompat.startForeground(this, Notifications.LOGGER_ID, notification(latest), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+                } catch (_: Exception) {}
+                job?.cancel(); job = null; stopFast(); if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == true) startFast() }
             ACTION_WAKE -> {
                 // Woken by the alarm in deep sleep: keep the CPU awake until this sample is taken.
                 try {
@@ -91,7 +133,7 @@ class LoggerService : Service() {
                 for (k in alerts.check(s, prefs.alertConfig)) Notifications.alert(this, k, s, prefs)
                 if (prefs.alertAppHeat) appHeat.check(s, prefs.appHeatC.toFloat(), prefs.appHeatMin)?.let { Notifications.appHeat(this, it, s, prefs) }
                 Notifications.notify(this, Notifications.LOGGER_ID, notification(s))
-                try { Widget.update(this, s) } catch (_: Exception) {}
+                try { Widget.update(this, s); widgetAt = System.currentTimeMillis() } catch (_: Exception) {}
             }
             if (now - lastFlush >= FLUSH_MS || synchronized(pending) { pending.size } >= 120) { flush(Db.get(this)); lastFlush = now }
             if (now - lastClean >= 6 * 3_600_000L) {
@@ -136,6 +178,8 @@ class LoggerService : Service() {
     override fun onDestroy() {
         running = false
         cancelWake()
+        stopFast()
+        try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
         scope.cancel()
         flush(Db.get(this))
@@ -154,7 +198,7 @@ class LoggerService : Service() {
             Locale.US, "%d%% · %+d mA · %.1f W%s", s.level, s.currentMa, s.watts,
             if (s.thermal > 0) " · " + Battery.thermalName(s.thermal) else ""
         )
-        return NotificationCompat.Builder(this, Notifications.LOGGER_CHANNEL)
+        return NotificationCompat.Builder(this, Notifications.loggerChannel(Prefs(this).notifMode))
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
             .setContentText(text)
@@ -206,6 +250,14 @@ class LoggerService : Service() {
 
 object Notifications {
     const val LOGGER_CHANNEL = "logger"
+    const val LOGGER_MIN_CHANNEL = "logger_min"
+    const val LOGGER_OFF_CHANNEL = "logger_off"
+
+    /**
+     * Channel for the logging notification. Android needs a notification for the logger, but lets the user minimize
+     * it, or (Android 13+) switch it off while the logger keeps running.
+     */
+    fun loggerChannel(mode: Int): String = when (mode) { 1 -> LOGGER_MIN_CHANNEL; 2 -> LOGGER_OFF_CHANNEL; else -> LOGGER_CHANNEL }
     const val ALERT_CHANNEL = "alerts"
     const val OVERLAY_CHANNEL = "overlay"
     const val LOGGER_ID = 1
@@ -216,6 +268,14 @@ object Notifications {
         nm.createNotificationChannel(NotificationChannel(LOGGER_CHANNEL, "Background logging", NotificationManager.IMPORTANCE_LOW).apply {
             description = "Shown while PhoneVitals logs temperature and battery"; setShowBadge(false)
         })
+        nm.createNotificationChannel(NotificationChannel(LOGGER_MIN_CHANNEL, "Background logging (minimized)", NotificationManager.IMPORTANCE_MIN).apply {
+            description = "No icon in the status bar; only in the pulled-down list"; setShowBadge(false)
+        })
+        try {
+            nm.createNotificationChannel(NotificationChannel(LOGGER_OFF_CHANNEL, "Background logging (hidden)", NotificationManager.IMPORTANCE_NONE).apply {
+                description = "Not shown at all; logging continues"; setShowBadge(false)
+            })
+        } catch (_: Exception) {}
         nm.createNotificationChannel(NotificationChannel(OVERLAY_CHANNEL, "Live overlay", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         nm.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "Alerts", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "Phone too hot, charging too hot, battery reached the charge limit"
