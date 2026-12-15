@@ -171,7 +171,7 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
                 if (st.tap == WStyle.TAP_OVERLAY) Hint("Needs “Display over other apps” (allowed when the overlay was turned on once in the app).")
             }
             Section("Details") {
-                SwitchRow("Icons", "A small icon before each title, in the accent colour", st.icons) { st = st.copy(icons = it) }
+                SwitchRow("Icons", "A small icon before each title, in the accent colour (left out on narrow tiles where the titles wouldn't fit)", st.icons) { st = st.copy(icons = it) }
                 SwitchRow("Title row", "App name, charging and update time (2 × 2 and bigger)", st.header) { st = st.copy(header = it) }
                 SwitchRow("Bars", "Small bars under battery %, RAM and storage", st.bars) { st = st.copy(bars = it) }
                 SwitchRow("Warning colours", "Temperatures turn amber, then red, when hot", st.warn) { st = st.copy(warn = it) }

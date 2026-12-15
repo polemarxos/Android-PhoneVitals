@@ -1,5 +1,11 @@
 # Changes
 
+## 1.11.0
+- Widget: new **Time left** tile: how long the battery lasts at the recent drain, or "Full in …" while charging (Android's own estimate).
+- Widget: **tap actions**, chosen for each widget: open PhoneVitals, refresh it, turn the overlay on/off, or open the widget's settings.
+- Widget: **icons** in the accent colour before each title (battery, charge, power, current, voltage, CPU, GPU, camera, RAM, storage, clock). On narrow tiles, where the titles wouldn't fit, the totals ("· 12 GB") and then the icons are left out, so titles are never cut.
+- Widget: letters in values ("h", "m", "GB") are drawn smaller than the numbers.
+
 ## 1.10.1
 - Widget: nothing is cut any more. All values of a widget use one text size, worked out for its real size, so the longest one fits and the tiles match; units (GB, W, mA, %) are drawn smaller than the numbers. Titles are in normal letters (Battery, Storage) and always fit.
 - RAM and storage can show **GB / MB used**, **GB / MB free** or **percent used**, and optionally the phone's total in the title ("RAM · 12 GB", "Storage · 512 GB"). The bar always shows how full it is.
