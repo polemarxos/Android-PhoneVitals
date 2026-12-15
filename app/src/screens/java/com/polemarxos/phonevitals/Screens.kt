@@ -86,6 +86,7 @@ class Screens {
         val s = day(System.currentTimeMillis())
         vm.tab = Tab.Monitor
         vm.setPreviewData(s, s.last().copy(tempC = 33.4f, level = 71, currentMa = -412, screenOn = true, cpuTempC = 41.6f, gpuTempC = 37.2f))
+        vm.capacityMah = 6000
     }
 
     private fun apps(vm: AppViewModel) {
