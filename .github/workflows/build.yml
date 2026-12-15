@@ -74,7 +74,12 @@ jobs:
         run: |
           tag="v$VERSION"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "$tag is already released – nothing to do"
+            # Already released: only add the store screenshots if the release doesn't have them yet.
+            have=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '[.assets[].name] | join(" ")')
+            case " $have " in
+              *" screenshot-1.png "*) echo "$tag is already released – nothing to do" ;;
+              *) gh release upload "$tag" dist/screenshot-*.png && echo "Added screenshots to $tag" ;;
+            esac
             exit 0
           fi
           awk -v v="$VERSION" '

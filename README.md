@@ -1,18 +1,32 @@
 # PhoneVitals
 
-Temperature and battery log for Android: what heats the phone, battery health, system info and benchmarks. Everything stays on the phone.
+Temperature and battery log for Android: what heats the phone, battery health and wear, charging history, screen time, system info and benchmarks. Everything stays on the phone.
 
-| Tab | What it does |
+<p>
+  <img src="https://github.com/polemarxos/Android-PhoneVitals/releases/latest/download/screenshot-1.png" width="30%" alt="Monitor">
+  <img src="https://github.com/polemarxos/Android-PhoneVitals/releases/latest/download/screenshot-2.png" width="30%" alt="What heats the phone">
+  <img src="https://github.com/polemarxos/Android-PhoneVitals/releases/latest/download/screenshot-3.png" width="30%" alt="Benchmark">
+</p>
+
+## What it does
+
+| Tab | |
 |---|---|
-| **Monitor** | Battery temperature, level, current (mA), power (W), CPU and GPU temperature, CPU clock, thermal state. Graphs for 6 h, 24 h, 7 or 30 days; drag sideways on a graph (or hold a finger on it) to read a value. |
+| **Monitor** | Battery temperature, level, current (mA), power (W), CPU and GPU temperature, CPU clock, thermal state, drain per hour and time left. Graphs of temperature, battery level, current and charging power for 6 h, 24 h, 7 or 30 days. Drag sideways on a graph (or hold a finger on it) to read a value; swiping up and down scrolls. |
 | **Apps** | Average and highest temperature and battery drain while each app was on screen. Sort by hottest, most used or most drain. Needs *Usage access*. |
-| **Bench** | Benchmark: CPU one core and all cores, graphics (OpenGL ES, 1080p), memory copy speed, storage write/read. Throttling test: full load for 5/10/15 min, graphs of score and temperature, stability = lowest ÷ best. Results are kept for comparison; share a result as a code and add codes from other phones to compare. |
-| **System** | Battery health (capacity now vs design, cycles, charger power, time to full, time left), live CPU clocks per core, all temperature sensors (pick the CPU/GPU one), phone, Android/HyperOS, chip, GPU, RAM, storage, display, cameras, network, sensors. |
-| **Logs** | **Days**: every logged day, newest first, with an overnight drain report. **Charging**: every charge (start/end %, top watts, hottest, time). **Screen time**: per day for 7/30 days and the most used apps. **Battery wear**: capacity over months. Each day: A day shows its summary (hottest moment and the app on screen, hottest CPU/GPU, screen-on time, drain per hour, charging, time above the hot limit, most used apps), graphs and every reading. Day summaries are kept forever; detailed readings as long as set in Settings. Export a day or everything as CSV to **Download/PhoneVitals**. |
+| **Bench** | Benchmark: CPU one core and all cores, graphics (OpenGL ES at 1080p), memory speed, storage write/read, with history and the change since the last run. Throttling test (5/10/15 min at full load): score and battery/CPU/GPU temperature over time, stability = lowest ÷ best. **Compare phones**: share your result as a code and add codes from PhoneVitals on other phones. |
+| **System** | Battery health (capacity now vs design, health %, charge cycles, charging power, time to full, time left), live clock of each CPU core, all temperature sensors (pick the CPU/GPU one if the automatic choice is wrong), phone, Android/HyperOS, chip, GPU, RAM, storage, display, cameras, network, sensors. |
+| **Logs** | **Days**: every logged day, newest first. A day shows its summary (hottest moment and the app on screen, hottest CPU/GPU, screen-on time, drain per hour, charging, time above the hot limit, most used apps), an **overnight drain** report compared with your usual night, graphs and every reading; arrows go to the day before or after. **Charging**: every charge with start/end %, top speed in watts, hottest temperature and time taken. **Screen time**: per day for 7 or 30 days, compared with the week before, and the most used apps. **Battery wear**: the battery's capacity over weeks and months. Export a day or everything as CSV to **Download/PhoneVitals**. |
 
-**Widget:** battery, CPU and GPU temperature, level and current on the home screen.
+**Notification:** while logging, it shows battery, CPU and GPU temperature, battery %, current and power, with a *Pause* button.
 
-**Settings:** sample interval (1/2/5/10 min), how long to keep data (7–365 days), start at boot, alerts (too hot, charging too hot, charge limit such as 80%, one app keeping the phone hot), backup and restore, live overlay over other apps, battery design capacity.
+**Home-screen widget:** battery, CPU and GPU temperature, level and current. Long-press the home screen → Widgets → PhoneVitals.
+
+**Live overlay:** a small box over other apps (also games) with temperatures, power and CPU clock. Drag it to move it. Turn it on in Settings.
+
+**Alerts:** phone too hot (default 42 °C), charging too hot (40 °C), charge limit reached (for example 80%), and one app keeping the phone hot (above 40 °C for 10 minutes). All adjustable in Settings.
+
+**Settings:** sample interval (1/2/5/10 min), how long detailed readings are kept (7 days to 1 year; day summaries and charges are kept forever), start at boot, alerts, live overlay, battery design capacity, phone settings shortcuts (battery, autostart, usage access), **back up and restore** everything to a file (for example when moving to a new phone), clear the log, updates.
 
 ## How it saves battery
 
@@ -22,14 +36,18 @@ On Xiaomi (HyperOS/MIUI) allow **Autostart** and set **Battery saver → No rest
 
 ## Limits
 
-- Android only lets normal apps see which app is in front (Usage access), not exact battery use per app; the Apps tab shows temperature and current while each app was on screen.
+- Android only lets normal apps see which app is in front (Usage access), not exact battery use per app; the Apps tab shows temperature and current while each app was on screen. For the same reason the overnight report can't name the app that used the battery in the background.
 - Frame rate (FPS) of other apps can't be read without root; the overlay shows the CPU clock instead.
-- CPU and GPU temperature come from the phone's thermal sensors. Limit/trip-point zones (often a fixed 95 °C) are skipped; System → Temperature sensors lists them all and lets you pick one. Some phones hide them; battery temperature always works.
-- Some battery values (cycle count, design capacity) depend on what the phone exposes.
+- CPU and GPU temperature come from the phone's thermal sensors. Limit and trip-point zones (often a fixed 95 °C) are never used; System → Temperature sensors lists every sensor and lets you pick one. Some phones hide them; battery temperature always works.
+- Battery capacity, health and cycle count depend on what the phone exposes; the capacity estimate gets better the longer the app logs.
+- Benchmark scores are PhoneVitals' own units: compare them with PhoneVitals on other phones, not with Geekbench or AnTuTu.
 
 ## Download
 
-Get `PhoneVitals.apk` from [Releases](../../releases) (Android 10 or newer). The app checks this repository at start and installs new versions itself (Settings → Check for updates).
+- **Agora hub:** PhoneVitals is in the Applications tab.
+- **GitHub:** `PhoneVitals.apk` from [Releases](../../releases) (Android 10 or newer).
+
+The app checks this repository at start and installs new versions itself (Settings → Check for updates). What changed in each version: [CHANGES.md](CHANGES.md).
 
 ## Build
 
@@ -40,6 +58,6 @@ Get `PhoneVitals.apk` from [Releases](../../releases) (Android 10 or newer). The
 Store screenshots and a layout check (narrow phone, large text) are rendered with Robolectric:
 `./gradlew testDebugUnitTest -Pscreenshots --tests '*Screens*'` → `store/screenshots/1-3.png`, `app/build/layout/` (or run the *Screenshots* workflow on GitHub). The icon is drawn by `tools/make_icon.py`.
 
-Releases: raise `appVersion` and `appVersionCode` (+1) in `app/build.gradle.kts`, add a section at the top of `CHANGES.md`, push to `main`. GitHub Actions builds, tests and publishes the release when that version has none yet. The same run renders the store screenshots of that version and attaches them to the release (`screenshot-1..3.png`). `tools/publish_agora.py` puts every version in the Agora store with those screenshots (`--images-only` refreshes just the screenshots).
+**Releases:** raise `appVersion` and `appVersionCode` (+1) in `app/build.gradle.kts`, add a section at the top of `CHANGES.md`, update this README, push to `main`. GitHub Actions builds, tests and publishes the release when that version has none yet; the same run renders the store screenshots of that version and attaches them to the release (`screenshot-1..3.png`, also shown above). Then `tools/publish_agora.py --store <BoardGames-Android checkout> --apk PhoneVitals.apk` puts the version in the Agora hub with those screenshots (`--images-only` refreshes just the screenshots).
 
 The release key is `keystore/release.jks` (every version must be signed with it so updates install over the old one).
