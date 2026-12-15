@@ -220,6 +220,8 @@ object WidgetTiles {
         return out
     }
     const val UNIT_SCALE = 0.62f
+    /** Line height of the value font, as a multiple of its size. */
+    const val LINE = 1.22f
 
     /** Rough width of text in em (Roboto Medium). */
     fun ems(s: String): Float = s.sumOf { c ->
@@ -237,7 +239,8 @@ object WidgetTiles {
      */
     fun valueSize(tiles: List<WTile>, tileW: Float, tileH: Float, maxDp: Float): Float {
         val byWidth = tiles.minOfOrNull { tileW / (valueEms(it.value) * 1.1f) } ?: maxDp
-        return minOf(maxDp, byWidth, tileH * 0.92f).coerceAtLeast(9f)
+        // A line of text is about 1.2 × its size tall, so it also has to fit the tile's height (above the bar)
+        return minOf(maxDp, byWidth, tileH / LINE).coerceAtLeast(9f)
     }
 
     /** One size for every tile title (dp), at most 11. */

@@ -1,5 +1,8 @@
 # Changes
 
+## 1.12.1
+- Widget: on small widgets the big numbers (%, GB, °) now shrink to fit the tile's height too, so they're never cut or covered by the bar.
+
 ## 1.12.0
 - Widget: it now arranges itself to show **every value you chose**. For its size it tries every grid from 1 × 1 to 4 × 4 tiles and picks the one where all values read biggest (for example 6 values in a tall widget become 2 × 3 wide tiles). Only when a widget is too small for all of them to be readable are the last ones left out, and the set-up screen says so.
 - Widget: icons now show whenever the titles have room (they were left out too early).

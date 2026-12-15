@@ -221,7 +221,7 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                                 for ((part, small) in WidgetTiles.runs(t.value)) {
                                     if (small) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = vs * WidgetTiles.UNIT_SCALE)); append(part); pop() } else append(part)
                                 }
-                            }, color = c, fontSize = vs, lineHeight = vs, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                            }, color = c, fontSize = vs, lineHeight = vs * 1.17f, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
                         if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.padding(top = 2.dp).fillMaxWidth().height(3.dp),
                             color = accent, trackColor = Color(0x33808A9A), drawStopIndicator = {})

@@ -71,6 +71,10 @@ class WidgetModelTest {
         // A 1 × 1 widget can't show six readable values: it shows the first ones
         val small = com.polemarxos.phonevitals.core.WLayout.choose(six, 78f, 92f, WStyle())
         assert(small.tiles.size in 1..4 && small.valueDp >= 14f) { "$small" }
+        // A small 2 × 2 widget with six values: the numbers shrink so they fit above their bars
+        val g4 = com.polemarxos.phonevitals.core.WLayout.choose(six.map { it.copy(pct = 50) }, 156f, 184f, WStyle(header = false))
+        val geo = com.polemarxos.phonevitals.core.WGeometry.of(g4.cols, g4.rows, 156f, 184f, false, true)
+        assert(g4.valueDp * WidgetTiles.LINE <= geo.tileH + 0.01f) { "too tall: $g4 in $geo" }
         // A wide 4 × 1 widget puts them in one or two rows
         val wide = com.polemarxos.phonevitals.core.WLayout.choose(six.take(4), 312f, 92f, WStyle())
         assertEquals(4 to 1, wide.cols to wide.rows)
