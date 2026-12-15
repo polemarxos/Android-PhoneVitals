@@ -27,7 +27,7 @@ data class WTheme(val id: Int, val name: String, val bg: Int, val text: Int, val
 object WThemes {
     val ALL = listOf(
         WTheme(1, "Dark glass", 0xFF101521.toInt(), 0xFFF1F5F9.toInt(), 0xFF22C55E.toInt(), 82),
-        WTheme(2, "AMOLED black", 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF22C55E.toInt(), 100),
+        WTheme(2, "AMOLED", 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF22C55E.toInt(), 100),
         WTheme(3, "Light", 0xFFFFFFFF.toInt(), 0xFF0F172A.toInt(), 0xFF2563EB.toInt(), 94),
         WTheme(4, "Neon", 0xFF070B16.toInt(), 0xFFE0F2FE.toInt(), 0xFF22D3EE.toInt(), 88),
         WTheme(5, "Sunset", 0xFF2A1430.toInt(), 0xFFFFF1E6.toInt(), 0xFFFB923C.toInt(), 90),
@@ -125,7 +125,7 @@ object WidgetTiles {
     fun tiles(items: List<WItem>, v: WValues, hotC: Int, short: Boolean = false): List<WTile> = items.mapNotNull { item ->
         when (item) {
             WItem.BatTemp -> v.batTemp?.let { WTile(item.title, String.format(Locale.US, "%.1f°", it), warn = lvl(it, hotC - 4f, hotC.toFloat())) }
-            WItem.BatPct -> v.batPct?.let { WTile(if (v.charging) "Charging" else item.title, "$it%", pct = it) }
+            WItem.BatPct -> v.batPct?.let { WTile(if (v.charging) "Charge ⚡" else item.title, "$it%", pct = it) }
             WItem.Power -> v.watts?.let { WTile(item.title, String.format(Locale.US, "%.1f W", kotlin.math.abs(it))) }
             WItem.Current -> v.currentMa?.let { WTile(item.title, String.format(Locale.US, "%+d mA", it)) }
             WItem.Voltage -> v.voltageMv?.let { WTile(item.title, String.format(Locale.US, "%.2f V", it / 1000f)) }

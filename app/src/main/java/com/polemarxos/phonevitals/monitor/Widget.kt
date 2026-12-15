@@ -108,7 +108,7 @@ class Widget : AppWidgetProvider() {
                 v.setViewVisibility(R.id.w_head, if (st.header) View.VISIBLE else View.GONE)
                 v.setTextColor(R.id.w_title, st.text)
                 v.setInt(R.id.w_icon, "setColorFilter", st.accent)
-                v.setTextViewText(R.id.w_status, if (vals.charging) "⚡ Charging" else "")
+                v.setTextViewText(R.id.w_status, if (vals.charging && size.cols >= 3) "⚡ Charging" else "") // no room at 2 columns
                 v.setTextColor(R.id.w_status, st.accent)
                 v.setTextViewText(R.id.w_time, time?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) } ?: "")
                 v.setTextColor(R.id.w_time, st.dimText())

@@ -172,12 +172,12 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize) {
     val (cw, ch) = when (size) { WSize.S1 -> 1 to 1; WSize.R2 -> 2 to 1; WSize.R4 -> 4 to 1; WSize.G4 -> 2 to 2; WSize.G6 -> 3 to 2; WSize.G8 -> 4 to 2; WSize.G9 -> 3 to 3; WSize.G12 -> 4 to 3 }
     val tiles = WidgetTiles.tiles(st.items, vals, hot, short = size.cols >= 3).ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
     val text = Color(st.text); val dim = Color(st.dimText()); val accent = Color(st.accent)
-    val valueSp = when { size == WSize.S1 -> 26; size.cols >= 4 -> 17; size.cols == 3 -> 19; else -> 22 }
+    val valueSp = when { size == WSize.S1 -> 22; size.cols >= 4 -> 14; size.cols == 3 -> 16; else -> 19 }
     Column(Modifier.size(cell * cw, cell * ch).clip(RoundedCornerShape(if (st.rounded) 22.dp else 6.dp)).background(Color(st.bgArgb())).padding(if (size == WSize.S1) 4.dp else 6.dp)) {
         if (size.header && st.header) Row(Modifier.padding(horizontal = 4.dp).padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(accent, CircleShape))
             Text("PhoneVitals", Modifier.padding(start = 5.dp), color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(if (vals.charging) "⚡ Charging" else "", Modifier.weight(1f).padding(start = 6.dp), color = accent, fontSize = 11.sp, maxLines = 1)
+            Text(if (vals.charging && size.cols >= 3) "⚡ Charging" else "", Modifier.weight(1f).padding(start = 6.dp), color = accent, fontSize = 11.sp, maxLines = 1)
             Text(timeText(System.currentTimeMillis()), color = dim, fontSize = 11.sp)
         }
         tiles.chunked(size.cols).forEach { row ->
@@ -187,8 +187,8 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize) {
                         verticalArrangement = Arrangement.Center) {
                         Text(t.title.uppercase(), color = dim, fontSize = 9.sp, letterSpacing = 0.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.value, color = when { st.warn && t.warn == 2 -> Color(WidgetTiles.HOT); st.warn && t.warn == 1 -> Color(WidgetTiles.WARM); else -> text },
-                            fontSize = valueSp.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Clip)
-                        if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.fillMaxWidth().height(3.dp).padding(top = 1.dp),
+                            fontSize = valueSp.sp, lineHeight = (valueSp + 2).sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp),
                             color = accent, trackColor = Color(0x33808A9A), drawStopIndicator = {})
                     }
                 }
