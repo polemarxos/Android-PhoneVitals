@@ -1,5 +1,10 @@
 # Changes
 
+## 1.12.0
+- Widget: it now arranges itself to show **every value you chose**. For its size it tries every grid from 1 × 1 to 4 × 4 tiles and picks the one where all values read biggest (for example 6 values in a tall widget become 2 × 3 wide tiles). Only when a widget is too small for all of them to be readable are the last ones left out, and the set-up screen says so.
+- Widget: icons now show whenever the titles have room (they were left out too early).
+- The set-up preview is laid out exactly like the widget on the home screen.
+
 ## 1.11.0
 - Widget: new **Time left** tile: how long the battery lasts at the recent drain, or "Full in …" while charging (Android's own estimate).
 - Widget: **tap actions**, chosen for each widget: open PhoneVitals, refresh it, turn the overlay on/off, or open the widget's settings.

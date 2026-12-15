@@ -236,7 +236,7 @@ object WidgetTiles {
      * cut and all numbers look the same. [tileW]/[tileH] are the space inside a tile for the value.
      */
     fun valueSize(tiles: List<WTile>, tileW: Float, tileH: Float, maxDp: Float): Float {
-        val byWidth = tiles.minOfOrNull { tileW / (valueEms(it.value) * 1.06f) } ?: maxDp
+        val byWidth = tiles.minOfOrNull { tileW / (valueEms(it.value) * 1.1f) } ?: maxDp
         return minOf(maxDp, byWidth, tileH * 0.92f).coerceAtLeast(9f)
     }
 
@@ -269,7 +269,7 @@ object WidgetTiles {
 data class WGeometry(val tileW: Float, val tileH: Float) {
     companion object {
         const val HEADER_DP = 20f
-        fun pad(wDp: Float) = if (wDp < 90f) 4f else 6f
+        @Suppress("UNUSED_PARAMETER") fun pad(wDp: Float) = 6f // the same in every layout
         fun tilePad(cols: Int) = if (cols <= 2) 8f else 6f
 
         fun of(cols: Int, rows: Int, wDp: Float, hDp: Float, header: Boolean, bars: Boolean): WGeometry {
