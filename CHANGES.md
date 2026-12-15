@@ -1,5 +1,15 @@
 # Changes
 
+## 1.2.0
+- New: home-screen widget with battery, CPU and GPU temperature, level and current (long-press the home screen → Widgets → PhoneVitals).
+- New: Logs → Charging: every charge with start and end %, top speed in watts, hottest temperature, time taken and time per 10%. Kept forever.
+- New: Logs → Battery wear: the battery's capacity over weeks and months, health now and wear per month.
+- New: overnight drain report for each day: how much battery was lost while the phone slept, per hour, and compared with your usual night.
+- New: Logs → Screen time: screen-on time per day for 7 or 30 days, compared with the week before, and the apps you used most.
+- New: alert when one app keeps the phone hot (above 40 °C for 10 minutes by default; Settings → Alerts).
+- New: compare phones: share your benchmark result as a code and add codes from PhoneVitals on other phones (Bench tab).
+- New: back up everything to a file and restore it, for example on a new phone (Settings → Data).
+
 ## 1.1.0
 - Fixed: the CPU temperature always showed 95 °C. The app read a limit (a trip point the phone uses for throttling) instead of a sensor. Limits are now recognised and never used; CPU values logged by 1.0.x are removed.
 - New: GPU temperature in the Monitor tab, the temperature graph, the System tab, the throttling test and the live overlay.

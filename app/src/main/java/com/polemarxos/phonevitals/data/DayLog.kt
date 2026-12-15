@@ -1,6 +1,9 @@
 package com.polemarxos.phonevitals.data
 
 import com.polemarxos.phonevitals.core.Analysis
+import com.polemarxos.phonevitals.core.ChargeSession
+import com.polemarxos.phonevitals.core.History
+import com.polemarxos.phonevitals.core.Night
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -27,12 +30,31 @@ object DayLog {
         while (d < today && guard++ < 4000) {
             val next = nextDay(d)
             if (d !in have) {
-                val s = db.samples(d, next)
-                if (s.isNotEmpty()) db.putDay(d, toJson(Analysis.summary(s, d, next, prefs.intervalMin * 60_000L, prefs.hotC.toFloat(), now)))
+                val s = db.samples(d - 6 * 3_600_000L, next)
+                if (s.any { it.t >= d }) db.putDay(d, toJson(Analysis.summary(s, d, next, prefs.intervalMin * 60_000L, prefs.hotC.toFloat(), now)))
             }
             d = next
         }
     }
+
+    /** Saves every finished charge from the detailed readings (kept forever, like the day summaries). */
+    fun archiveCharges(db: Db) {
+        val first = db.firstSampleTime() ?: return
+        val have = db.charges().mapTo(HashSet()) { it.first }
+        val all = db.samples(first, Long.MAX_VALUE)
+        for (c in History.chargeSessions(all)) if (!c.ongoing && c.start !in have) db.putCharge(c.start, chargeJson(c))
+    }
+
+    fun chargeJson(c: ChargeSession): String = JSONObject().apply {
+        put("s", c.start); put("e", c.end); put("p0", c.startPct); put("p1", c.endPct); put("w", c.maxW.toDouble())
+        put("tmax", c.maxTemp.toDouble()); put("tavg", c.avgTemp.toDouble()); put("plug", c.plugType)
+    }.toString()
+
+    fun chargeFromJson(s: String): ChargeSession? = try {
+        val o = JSONObject(s)
+        ChargeSession(o.getLong("s"), o.getLong("e"), o.getInt("p0"), o.getInt("p1"), o.getDouble("w").toFloat(),
+            o.getDouble("tmax").toFloat(), o.getDouble("tavg").toFloat(), o.getInt("plug"), false)
+    } catch (_: Exception) { null }
 
     private fun JSONObject.opt(k: String, v: Any?) { if (v != null) put(k, v) }
     private fun JSONObject.f(k: String): Float? = if (has(k) && !isNull(k)) getDouble(k).toFloat() else null
@@ -45,7 +67,13 @@ object DayLog {
         put("screen", s.screenOnMs); put("chg", s.chargingMs); put("logged", s.loggedMs)
         opt("drain", s.drainPerHour?.toDouble()); put("charged", s.chargedPct); put("used", s.usedPct)
         opt("maxW", s.maxChargeW?.toDouble()); put("hot", s.hotMs)
-        opt("cpu", s.maxCpuTemp?.toDouble()); opt("gpu", s.maxGpuTemp?.toDouble())
+        opt("cpu", s.maxCpuTemp?.toDouble()); opt("gpu", s.maxGpuTemp?.toDouble()); opt("cap", s.capacityMah)
+        s.night?.let { n ->
+            put("night", JSONObject().apply {
+                put("s", n.start); put("e", n.end); put("used", n.usedPct); put("rate", n.perHour.toDouble())
+                opt("ma", n.avgMa); put("t", n.avgTemp.toDouble())
+            })
+        }
         put("apps", JSONArray().apply {
             s.topApps.forEach { a ->
                 put(JSONObject().apply {
@@ -69,7 +97,10 @@ object DayLog {
                 Analysis.AppStat(a.getString("app"), a.getLong("ms"), a.getDouble("avg").toFloat(), a.getDouble("max").toFloat(),
                     if (a.has("drain")) a.getInt("drain") else null, a.f("cpu"))
             },
-            o.f("cpu"), o.f("gpu"),
+            o.f("cpu"), o.f("gpu"), if (o.has("cap")) o.getInt("cap") else null,
+            o.optJSONObject("night")?.let { n ->
+                Night(n.getLong("s"), n.getLong("e"), n.getInt("used"), n.getDouble("rate").toFloat(), if (n.has("ma")) n.getInt("ma") else null, n.getDouble("t").toFloat())
+            },
         )
     } catch (_: Exception) { null }
 }

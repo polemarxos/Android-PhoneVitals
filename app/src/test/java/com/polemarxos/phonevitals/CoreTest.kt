@@ -3,6 +3,8 @@ package com.polemarxos.phonevitals
 import com.polemarxos.phonevitals.core.AlertConfig
 import com.polemarxos.phonevitals.core.AlertKind
 import com.polemarxos.phonevitals.core.AlertLogic
+import com.polemarxos.phonevitals.core.AppHeatLogic
+import com.polemarxos.phonevitals.core.History
 import com.polemarxos.phonevitals.core.Analysis
 import com.polemarxos.phonevitals.core.Battery
 import com.polemarxos.phonevitals.core.BenchMath
@@ -187,6 +189,54 @@ class CoreTest {
         Csv.write(listOf(s(0).copy(gpuTempC = 51.25f)), out)
         assertTrue(out.lines()[1].endsWith(",51.3") || out.lines()[1].endsWith(",51.2"))
         assertTrue(Csv.HEADER.endsWith(",gpu_temp_c"))
+    }
+
+    @Test fun chargeSessions() {
+        val list = (0..30).map { i -> s(i * min, level = if (i in 5..20) 40 + (i - 5) * 3 else 40, plugged = i in 5..20, cur = if (i in 5..20) 2000 else -300, temp = 30f + (if (i == 15) 8 else 0)) } +
+            (31..40).map { i -> s(i * min, level = 85, plugged = true, cur = 100) }
+        val c = History.chargeSessions(list)
+        assertEquals(2, c.size)
+        assertEquals(5 * min, c[0].start); assertEquals(20 * min, c[0].end)
+        assertEquals(40, c[0].startPct); assertEquals(85, c[0].endPct); assertEquals(45, c[0].added)
+        assertEquals(38f, c[0].maxTemp, 0.01f); assertEquals(8f, c[0].maxW, 0.01f)
+        assertFalse(c[0].ongoing); assertTrue(c[1].ongoing)
+        // A pause under 30 min on the charger is the same charge; longer splits it
+        val gap = listOf(s(0, plugged = true, level = 10), s(min, plugged = true, level = 11), s(20 * min, plugged = true, level = 20), s(60 * min, plugged = true, level = 30), s(62 * min, plugged = true, level = 31), s(63 * min, plugged = false))
+        assertEquals(2, History.chargeSessions(gap).size)
+    }
+
+    @Test fun nightReport() {
+        val day = 24 * 60 * min
+        // Screen off and unplugged from 23:00 to 07:00, losing 8%; a short look at the phone at 03:00 splits the night
+        val list = ((23 * 60)..(31 * 60) step 15).map { m ->
+            val t = m * min
+            s(t, level = 80 - (m - 23 * 60) / 60, screen = m == 27 * 60, app = null)
+        }
+        val n = History.night(list, day)!!
+        assertEquals(225 * min, n.ms)                    // 23:00–02:45, the longer half (the look at 03:00 splits it)
+        assertTrue(n.usedPct in 3..5)
+        assertNull(History.night(list.take(4), day))      // under 2 hours
+        assertNull(History.night(list.map { it.copy(plugged = true) }, day))
+    }
+
+    @Test fun appHeat() {
+        val a = AppHeatLogic()
+        assertNull(a.check(s(0, temp = 41f, app = "game"), 40f, 10))
+        assertNull(a.check(s(9 * min, temp = 41f, app = "game"), 40f, 10))
+        assertEquals("game", a.check(s(10 * min, temp = 41f, app = "game"), 40f, 10))
+        assertNull(a.check(s(20 * min, temp = 41f, app = "game"), 40f, 10))   // once
+        assertNull(a.check(s(21 * min, temp = 41f, app = "chrome"), 40f, 10)) // another app starts its own count
+        assertEquals("chrome", a.check(s(31 * min, temp = 41f, app = "chrome"), 40f, 10))
+        val b = AppHeatLogic()
+        b.check(s(0, temp = 41f, app = "game"), 40f, 10)
+        b.check(s(5 * min, temp = 39f, app = "game"), 40f, 10)               // cooled a bit: count starts again
+        assertNull(b.check(s(12 * min, temp = 41f, app = "game"), 40f, 10))
+        assertEquals("game", b.check(s(22 * min, temp = 41f, app = "game"), 40f, 10))
+    }
+
+    @Test fun wear() {
+        assertEquals(5f, History.wearPct(listOf(0L to 5000, 10L to 4750), 5000)!!, 0.01f)
+        assertNull(History.wearPct(listOf(0L to 5000), 5000))
     }
 
     @Test fun versions() {

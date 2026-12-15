@@ -48,7 +48,18 @@ fun LogsScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.loadDays() }
     BackHandler(enabled = vm.openDay != null) { vm.openDayAt(null) }
     val open = vm.openDay
-    if (open == null) DayList(vm) else DayDetail(vm, open)
+    if (open != null) { DayDetail(vm, open); return }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+            Choice(null, LogView.entries, vm.logView, { it.label }) { vm.selectLogView(it) }
+        }
+        when (vm.logView) {
+            LogView.Days -> DayList(vm)
+            LogView.Charges -> ChargeList(vm)
+            LogView.Screen -> ScreenTime(vm)
+            LogView.Wear -> BatteryWear(vm)
+        }
+    }
 }
 
 private fun dayTitle(start: Long): String {
@@ -65,7 +76,7 @@ private fun DayList(vm: AppViewModel) {
     val hot = vm.prefs.hotC
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Column(Modifier.padding(top = 12.dp)) {
+            Column(Modifier.padding(top = 4.dp)) {
                 Hint("Every day the phone was logged. Detailed readings are kept for ${vm.prefs.retentionDays} days (Settings); each day's summary stays forever.")
             }
         }
@@ -83,6 +94,7 @@ private fun DayList(vm: AppViewModel) {
                     BigValue(durationText(s.screenOnMs), "Screen on", Sky, Modifier.weight(1f))
                     BigValue(s.drainPerHour?.let { String.format(Locale.US, "%.1f%%/h", it) } ?: "–", "Drain", Green, Modifier.weight(1f))
                 }
+                s.night?.let { n -> Hint("Night: −${n.usedPct}% in ${durationText(n.ms)} (" + String.format(Locale.US, "%.1f%%/h", n.perHour) + ")") }
                 if (!d.detailed) Hint("Summary only – the detailed readings of this day were deleted.")
             }
         }
@@ -118,6 +130,7 @@ private fun DayDetail(vm: AppViewModel, from: Long) {
             item { Section("Summary") { Hint("Nothing logged on this day.") } }
         } else {
             item { SummaryCard(r, hot) }
+            r.night?.let { n -> item { NightCard(n, vm.days.mapNotNull { it.summary?.night }.filter { it.start != n.start }) } }
             if (vm.reportDetailed) item {
                 Section("Through the day") {
                     val temps = buildList {
@@ -201,5 +214,156 @@ private fun ReadingRow(x: Sample, hot: Int) {
         if (extra.isNotEmpty()) Text(extra.joinToString(" · "), Modifier.padding(start = 52.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         HorizontalDivider(Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+    }
+}
+
+@Composable
+private fun NightCard(n: com.polemarxos.phonevitals.core.Night, others: List<com.polemarxos.phonevitals.core.Night>) {
+    Section("Overnight drain") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BigValue("−${n.usedPct}%", "Lost", Orange, Modifier.weight(1f))
+            BigValue(String.format(Locale.US, "%.1f%%/h", n.perHour), "Per hour", Sky, Modifier.weight(1f))
+            BigValue(durationText(n.ms), "Asleep", Violet, Modifier.weight(1f))
+        }
+        LabelRow("Screen off", "${timeText(n.start)} – ${timeText(n.end)}")
+        n.avgMa?.let { LabelRow("Average current", "$it mA") }
+        LabelRow("Average temperature", "${fmt1(n.avgTemp)} °C")
+        val typical = others.map { it.perHour }.sorted().let { if (it.size >= 3) it[it.size / 2] else null }
+        if (typical != null) {
+            val verdict = when {
+                n.perHour > typical * 1.5f + 0.3f -> "Higher than your usual night (" + String.format(Locale.US, "%.1f%%/h", typical) + ")"
+                n.perHour < typical * 0.7f -> "Lower than your usual night (" + String.format(Locale.US, "%.1f%%/h", typical) + ")"
+                else -> "About your usual night (" + String.format(Locale.US, "%.1f%%/h", typical) + ")"
+            }
+            LabelRow("Compared", verdict)
+        }
+        Hint("A healthy idle phone loses about 0.5–1% per hour. Android doesn't tell apps which other app used the battery in the background; " +
+            "if a night is high, check Settings → Battery for apps that ran in the background, and the Apps tab for what was open before.")
+    }
+}
+
+@Composable
+private fun ChargeList(vm: AppViewModel) {
+    val list = vm.charges
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (list.isNotEmpty()) {
+                    val done = list.filter { !it.ongoing && it.ms > 0 }
+                    Section("All charges") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BigValue("${list.size}", "Charges", Green, Modifier.weight(1f))
+                            BigValue(done.maxOfOrNull { it.maxW }?.let { String.format(Locale.US, "%.1f W", it) } ?: "–", "Fastest", Violet, Modifier.weight(1f))
+                            BigValue(done.map { it.maxTemp }.average().takeIf { !it.isNaN() }?.let { "${fmt1(it.toFloat())} °C" } ?: "–", "Avg hottest", Orange, Modifier.weight(1f))
+                        }
+                        val hotOnes = done.count { it.maxTemp >= vm.prefs.chargingHotC }
+                        if (hotOnes > 0) Hint("$hotOnes of ${done.size} charges went above ${vm.prefs.chargingHotC} °C. Heat while charging wears the battery most.")
+                    }
+                } else Hint("No charges logged yet.")
+            }
+        }
+        items(list, key = { it.start }) { c ->
+            Section(dateTimeText(c.start) + if (c.ongoing) " · now" else "") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigValue("${c.startPct} → ${c.endPct}%", "+${c.added}%", Green, Modifier.weight(1.2f))
+                    BigValue(String.format(Locale.US, "%.1f W", c.maxW), "Top speed", Violet, Modifier.weight(1f))
+                    BigValue("${fmt1(c.maxTemp)} °C", "Hottest", tempColor(c.maxTemp, vm.prefs.chargingHotC + 2), Modifier.weight(1f))
+                }
+                val per = if (c.ms > 0 && c.added > 0) " · " + durationText(c.ms * 10 / c.added) + " per 10%" else ""
+                Hint(durationText(c.ms) + " on " + plugName(c.plugType) + per + " · average ${fmt1(c.avgTemp)} °C")
+            }
+        }
+        item { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+private fun plugName(p: Int) = when (p) { 1 -> "charger"; 2 -> "USB"; 4 -> "wireless"; 8 -> "dock"; else -> "charger" }
+
+@Composable
+private fun ScreenTime(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    var span by remember { mutableStateOf(7) }
+    val today = DayLog.dayStart(System.currentTimeMillis())
+    val byDay = vm.days.associateBy { it.start }
+    // Days from oldest to today, with 0 for days without data.
+    val starts = (span - 1 downTo 0).map { k -> DayLog.dayStart(today - k * 86_400_000L + 3_600_000L) }.distinct()
+    val bars = starts.map { d -> d to ((byDay[d]?.summary?.screenOnMs ?: 0L) / 3_600_000f) }
+    val withData = bars.filter { it.second > 0 }
+    val apps = HashMap<String, Long>()
+    starts.forEach { d -> byDay[d]?.summary?.topApps?.forEach { a -> apps[a.app] = (apps[a.app] ?: 0L) + a.ms } }
+    val top = apps.entries.sortedByDescending { it.value }.take(10)
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Choice(null, listOf(7, 30), span, { if (it == 7) "7 days" else "30 days" }) { span = it }
+                Section("Screen on per day") {
+                    BarChart(bars.map { (d, h) -> java.text.SimpleDateFormat(if (span == 7) "EEE" else "d", Locale.getDefault()).format(java.util.Date(d)) to h }, Sky) { String.format(Locale.US, "%.1f h", it) }
+                    if (withData.isNotEmpty()) {
+                        val avg = withData.map { it.second }.average().toFloat()
+                        LabelRow("Average", durationText((avg * 3_600_000).toLong()) + " a day")
+                        LabelRow("Total", durationText((withData.sumOf { it.second.toDouble() } * 3_600_000).toLong()))
+                        if (span == 7) {
+                            val prev = (13 downTo 7).map { k -> DayLog.dayStart(today - k * 86_400_000L + 3_600_000L) }.mapNotNull { byDay[it]?.summary?.screenOnMs }
+                            if (prev.isNotEmpty()) {
+                                val a = withData.sumOf { it.second.toDouble() } * 3_600_000 / withData.size; val b = prev.average()
+                                LabelRow("Week before", durationText(b.toLong()) + " a day" + if (b > 0) String.format(Locale.US, " (%+.0f%%)", (a - b) * 100 / b) else "")
+                            }
+                        }
+                    } else Hint("No screen time logged in this period.")
+                }
+            }
+        }
+        if (top.isNotEmpty()) item {
+            Section("Apps") {
+                val max = top.first().value.toFloat()
+                top.forEach { (app, ms) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(Apps.label(ctx, app), Modifier.width(120.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        MiniBar(ms / max, Sky, Modifier.weight(1f))
+                        Text(durationText(ms), Modifier.width(84.dp).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+                Hint("Counted from the app on screen at each reading (needs Usage access).")
+            }
+        }
+        item { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+@Composable
+private fun BatteryWear(vm: AppViewModel) {
+    val pts = vm.days.mapNotNull { d -> d.summary?.capacityMah?.let { d.start to it } }.sortedBy { it.first }
+    val design = vm.designMah
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Section("Battery capacity over time") {
+                    if (pts.size < 2) {
+                        Hint("Needs a few days of logging. Each day the app estimates how much the battery holds from Android's charge counter; over weeks and months this shows the battery ageing.")
+                    } else {
+                        val from = pts.first().first; val to = maxOf(pts.last().first + 86_400_000L, from + 7 * 86_400_000L)
+                        LineChart(listOf(Series("mAh", pts.map { it.first to it.second.toFloat() }, Green)), from, to, { "${it.toInt()}" },
+                            xLabel = { java.text.SimpleDateFormat("d MMM", Locale.getDefault()).format(java.util.Date(it)) },
+                            yMin = design?.let { it * 0.7f }, yMax = design?.toFloat())
+                        // A week of estimates is less noisy than one day.
+                        val firstWeek = pts.take(7).map { it.second }.average()
+                        val lastWeek = pts.takeLast(7).map { it.second }.average()
+                        LabelRow("First week", "${firstWeek.toInt()} mAh")
+                        LabelRow("Last week", "${lastWeek.toInt()} mAh")
+                        if (design != null && design > 0) {
+                            LabelRow("Design", "$design mAh")
+                            LabelRow("Health now", "${(lastWeek * 100 / design).toInt()}%")
+                        }
+                        val days = (pts.last().first - pts.first().first) / 86_400_000.0
+                        if (days >= 30) {
+                            val perMonth = (firstWeek - lastWeek) / days * 30 * 100 / (design ?: firstWeek.toInt())
+                            LabelRow("Wear", String.format(Locale.US, "%.1f%% of the capacity per month", perMonth))
+                        }
+                    }
+                    Hint("Daily estimates move up and down by a few percent; look at the trend over weeks. Typical batteries lose about 1% a month.")
+                }
+            }
+        }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }

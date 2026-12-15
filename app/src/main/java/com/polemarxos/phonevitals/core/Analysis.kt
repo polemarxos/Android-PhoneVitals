@@ -91,8 +91,12 @@ object Analysis {
         val topApps: List<AppStat>,
         val maxCpuTemp: Float? = null,
         val maxGpuTemp: Float? = null,
+        /** Battery capacity estimate of the day (mAh), for the wear graph. */
+        val capacityMah: Int? = null,
+        val night: Night? = null,
     )
 
+    /** [all] may reach back to the evening before [from]: that part is used only for the night report. */
     fun summary(all: List<Sample>, from: Long, to: Long, interval: Long, hotC: Float, now: Long = System.currentTimeMillis()): Summary {
         val s = all.filter { it.t in from until to }
         val d = durations(s, minOf(to, now), interval)
@@ -119,6 +123,8 @@ object Analysis {
             s.filter { it.plugged && it.currentMa > 0 }.maxOfOrNull { it.watts },
             hot, appStats(s, minOf(to, now), interval).take(8),
             s.mapNotNull { it.cpuTempC }.maxOrNull(), s.mapNotNull { it.gpuTempC }.maxOrNull(),
+            capacityMah(s),
+            History.night(all.filter { it.t >= from - 6 * 3_600_000L && it.t < from + 12 * 3_600_000L }, from),
         )
     }
 

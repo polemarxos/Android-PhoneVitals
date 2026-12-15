@@ -26,6 +26,10 @@ class Prefs(context: Context) {
     var alertTarget: Boolean get() = b("alertTarget", false); set(v) = setB("alertTarget", v)
     var targetPct: Int get() = i("targetPct", 80); set(v) = setI("targetPct", v)
 
+    var alertAppHeat: Boolean get() = b("alertAppHeat", true); set(v) = setB("alertAppHeat", v)
+    var appHeatC: Int get() = i("appHeatC", 40); set(v) = setI("appHeatC", v)
+    var appHeatMin: Int get() = i("appHeatMin", 10); set(v) = setI("appHeatMin", v)
+
     var overlay: Boolean get() = b("overlay", false); set(v) = setB("overlay", v)
     var overlayX: Int get() = i("overlayX", 24); set(v) = setI("overlayX", v)
     var overlayY: Int get() = i("overlayY", 160); set(v) = setI("overlayY", v)

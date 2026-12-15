@@ -164,3 +164,35 @@ fun MiniBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
         drawRoundRect(color, size = androidx.compose.ui.geometry.Size(size.width * fraction.coerceIn(0f, 1f), size.height), cornerRadius = r)
     }
 }
+
+/** Simple bar chart: one bar per label. */
+@Composable
+fun BarChart(bars: List<Pair<String, Float>>, color: Color, height: Dp = 140.dp, format: (Float) -> String) {
+    val measurer = rememberTextMeasurer()
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val max = (bars.maxOfOrNull { it.second } ?: 0f).coerceAtLeast(0.1f)
+    val style = TextStyle(color = labelColor, fontSize = 10.sp)
+    Canvas(Modifier.fillMaxWidth().height(height)) {
+        if (bars.isEmpty()) return@Canvas
+        val bottom = 16.dp.toPx(); val top = 14.dp.toPx()
+        val h = size.height - bottom - top
+        val slot = size.width / bars.size
+        val bw = (slot * 0.6f).coerceAtMost(28.dp.toPx())
+        val every = if (bars.size > 10) 5 else 1
+        bars.forEachIndexed { i, (label, v) ->
+            val x = i * slot + (slot - bw) / 2
+            val bh = h * (v / max)
+            if (v > 0) drawRoundRect(color, Offset(x, top + h - bh), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+            if (i % every == 0 || i == bars.lastIndex) {
+                val tl = measurer.measure(label, style)
+                drawText(tl, topLeft = Offset((i * slot + slot / 2 - tl.size.width / 2).coerceIn(0f, size.width - tl.size.width), size.height - bottom + 2.dp.toPx()))
+            }
+        }
+        val best = bars.withIndex().maxBy { it.value.second }
+        if (best.value.second > 0) {
+            val tl = measurer.measure(format(best.value.second), style)
+            val x = (best.index * slot + slot / 2 - tl.size.width / 2).coerceIn(0f, size.width - tl.size.width)
+            drawText(tl, topLeft = Offset(x, (top + h - h * (best.value.second / max) - tl.size.height).coerceAtLeast(0f)))
+        }
+    }
+}

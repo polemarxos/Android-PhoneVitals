@@ -39,6 +39,7 @@ class LoggerService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private val alerts = AlertLogic()
+    private val appHeat = com.polemarxos.phonevitals.core.AppHeatLogic()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -66,7 +67,6 @@ class LoggerService : Service() {
 
     private suspend fun loop() {
         val prefs = Prefs(this)
-        val db = Db.get(this)
         val sampler = Sampler(this)
         var lastFlush = System.currentTimeMillis()
         var lastClean = 0L
@@ -79,13 +79,17 @@ class LoggerService : Service() {
                     if (Analysis.shouldStore(lastStored, s)) { pending += s; lastStored = s }
                 }
                 for (k in alerts.check(s, prefs.alertConfig)) Notifications.alert(this, k, s, prefs)
+                if (prefs.alertAppHeat) appHeat.check(s, prefs.appHeatC.toFloat(), prefs.appHeatMin)?.let { Notifications.appHeat(this, it, s, prefs) }
                 Notifications.notify(this, Notifications.LOGGER_ID, notification(s))
+                try { Widget.update(this, s) } catch (_: Exception) {}
             }
-            if (now - lastFlush >= FLUSH_MS || synchronized(pending) { pending.size } >= 120) { flush(db); lastFlush = now }
+            if (now - lastFlush >= FLUSH_MS || synchronized(pending) { pending.size } >= 120) { flush(Db.get(this)); lastFlush = now }
             if (now - lastClean >= 6 * 3_600_000L) {
                 try {
+                    val db = Db.get(this)
                     flush(db)
                     com.polemarxos.phonevitals.data.DayLog.archive(db, prefs, now)
+                    com.polemarxos.phonevitals.data.DayLog.archiveCharges(db)
                     db.deleteOlder(now - prefs.retentionDays * 86_400_000L)
                 } catch (_: Exception) {}
                 lastClean = now
@@ -182,6 +186,18 @@ object Notifications {
     fun notify(ctx: Context, id: Int, n: Notification) {
         if (!Permissions.hasNotifications(ctx)) return
         try { androidx.core.app.NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) {}
+    }
+
+    fun appHeat(ctx: Context, app: String, s: Sample, p: Prefs) {
+        val name = Apps.label(ctx, app)
+        val text = "The phone has stayed above ${p.appHeatC} °C for ${p.appHeatMin} min while using $name. " +
+            "Lower the brightness or graphics settings, take it out of its case, or take a break."
+        val open = PendingIntent.getActivity(ctx, 11, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(ctx, ALERT_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat).setContentTitle("$name is heating the phone: %.1f °C".format(Locale.US, s.tempC))
+            .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true).setContentIntent(open).build()
+        notify(ctx, 200, n)
     }
 
     fun alert(ctx: Context, k: AlertKind, s: Sample, p: Prefs) {

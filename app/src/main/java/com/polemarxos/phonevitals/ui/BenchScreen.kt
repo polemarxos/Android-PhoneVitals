@@ -20,6 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +84,7 @@ fun BenchScreen(vm: AppViewModel) {
                 ThrottleView(r)
             }
         }
+        ComparePhones(vm)
         if (full.size > 1) {
             Section("History") {
                 full.forEach { (_, r) ->
@@ -150,4 +155,62 @@ private fun ThrottleCharts(points: List<BenchMath.ThrottlePoint>, minutes: Int) 
         if (gpu.isNotEmpty()) add(Series("GPU °C", gpu, Violet))
     }
     LineChart(temps, from, to, { "${it.toInt()}°" }, xLabel = sec, height = 120.dp)
+}
+
+@Composable
+private fun ComparePhones(vm: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val mine = vm.fullResults.firstOrNull()?.second
+    var adding by remember { mutableStateOf(false) }
+    Section("Compare phones") {
+        Hint("Scores are PhoneVitals' own, so they compare only with PhoneVitals on other phones. Share your code; paste codes from other phones.")
+        val rows = buildList {
+            if (mine != null) add(Triple(-1L, "This phone", mine))
+            vm.others.forEach { (id, o) -> add(Triple(id, o.model, o.result)) }
+        }.sortedByDescending { it.third.total }
+        val max = rows.maxOfOrNull { it.third.total }?.toFloat() ?: 1f
+        rows.forEach { (id, name, r) ->
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (id == -1L) FontWeight.SemiBold else FontWeight.Normal)
+                    Text("${r.total}", color = if (id == -1L) Green else Sky, style = MaterialTheme.typography.bodyMedium)
+                    if (id != -1L) IconButton(onClick = { vm.deleteBench(id) }) { Icon(Icons.Filled.Delete, "Remove") }
+                }
+                MiniBar(r.total / max, if (id == -1L) Green else Sky)
+                Hint("CPU ${r.cpuSingle} / ${r.cpuMulti} · GPU ${r.gpu ?: "–"} · RAM ${r.ram} · storage ${r.storage}")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = mine != null, onClick = {
+                val code = vm.shareCode(mine!!)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, "My PhoneVitals benchmark: ${mine.total} points. Paste this code in PhoneVitals → Bench → Compare phones:\n$code")
+                ctx.startActivity(android.content.Intent.createChooser(send, "Share result"))
+            }) { Text("Share my result") }
+            OutlinedButton(onClick = { adding = true }) { Text("Add a phone") }
+        }
+        if (mine == null) Hint("Run the benchmark first to share your result.")
+    }
+    if (adding) {
+        var text by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf(false) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text("Add another phone") },
+            text = {
+                Column {
+                    Text("Paste the code (or the whole message) shared from PhoneVitals on the other phone.")
+                    androidx.compose.material3.OutlinedTextField(text, { text = it; error = false }, Modifier.fillMaxWidth(), minLines = 3,
+                        isError = error, supportingText = { if (error) Text("That isn't a PhoneVitals code") })
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val code = Regex("PV1:[A-Za-z0-9_=-]+").find(text)?.value ?: ""
+                    if (vm.addOther(code)) adding = false else error = true
+                }) { Text("Add") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { adding = false }) { Text("Cancel") } },
+        )
+    }
 }

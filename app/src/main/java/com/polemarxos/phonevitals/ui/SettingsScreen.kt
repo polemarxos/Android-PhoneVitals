@@ -1,6 +1,10 @@
 package com.polemarxos.phonevitals.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +37,9 @@ fun SettingsScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
     val uri = LocalUriHandler.current
     var confirmClear by remember { mutableStateOf(false) }
+    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let { u -> vm.backup(u) } }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { restoreUri = it }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Section("Logging") {
             SwitchRow("Background log", "Records temperature, battery and the app on screen", p.logging) { vm.setLogging(it) }
@@ -48,6 +55,9 @@ fun SettingsScreen(vm: AppViewModel) {
             Choice(null, listOf(36, 38, 40, 42), p.chargingHotC, { "$it °C" }) { v -> vm.update { chargingHotC = v } }
             SwitchRow("Charge limit reminder", "Tells you to unplug at ${p.targetPct}%", p.alertTarget) { v -> vm.update { alertTarget = v } }
             Choice(null, listOf(80, 85, 90, 100), p.targetPct, { "$it%" }) { v -> vm.update { targetPct = v } }
+            SwitchRow("App heating the phone", "When one app keeps the phone above ${p.appHeatC} °C for ${p.appHeatMin} min", p.alertAppHeat) { v -> vm.update { alertAppHeat = v } }
+            Choice(null, listOf(38, 40, 42, 44), p.appHeatC, { "$it °C" }) { v -> vm.update { appHeatC = v } }
+            Choice(null, listOf(5, 10, 15, 30), p.appHeatMin, { "$it min" }) { v -> vm.update { appHeatMin = v } }
             Hint("Alerts are checked at each sample, so they come up to ${p.intervalMin} min late.")
         }
         Section("Live overlay") {
@@ -82,6 +92,11 @@ fun SettingsScreen(vm: AppViewModel) {
         }
         Section("Data") {
             LabelRow("Samples stored", "${vm.storedCount}")
+            Hint("Back up everything (readings, day summaries, charges, benchmarks) to a file, for example before moving to a new phone.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { backupLauncher.launch("PhoneVitals-backup-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) + ".db") }, enabled = !vm.busy) { Text("Back up") }
+                OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("*/*")) }, enabled = !vm.busy) { Text("Restore") }
+            }
             TextButton(onClick = { confirmClear = true }) { Text("Clear the log", color = MaterialTheme.colorScheme.error) }
         }
         Section("About") {
@@ -91,6 +106,15 @@ fun SettingsScreen(vm: AppViewModel) {
             TextButton(onClick = { vm.checkForUpdate(manual = true) }) { Text("Check for updates now") }
             TextButton(onClick = { uri.openUri("https://github.com/${Updater.REPO}") }) { Text("github.com/${Updater.REPO}") }
         }
+    }
+    restoreUri?.let { u ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("Everything logged on this phone is replaced by the backup.") },
+            confirmButton = { TextButton(onClick = { restoreUri = null; vm.restore(u) }) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancel") } },
+        )
     }
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },

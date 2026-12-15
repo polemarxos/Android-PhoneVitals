@@ -19,6 +19,7 @@ import com.polemarxos.phonevitals.sysinfo.SystemInfo
 import com.polemarxos.phonevitals.ui.App
 import com.polemarxos.phonevitals.ui.AppColors
 import com.polemarxos.phonevitals.ui.AppViewModel
+import com.polemarxos.phonevitals.ui.OtherPhone
 import com.polemarxos.phonevitals.ui.Tab
 import org.junit.Rule
 import org.junit.Test
@@ -147,6 +148,35 @@ class Screens {
     @Test fun b7_day() = shoot("build/layout/day.png", 1.3f) { logs(it, true) }
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
     @Test fun b8_sensors() = shoot("build/layout/system.png", 1.3f) { system(it) }
+
+    private fun logView(vm: AppViewModel, v: com.polemarxos.phonevitals.ui.LogView) {
+        vm.tab = Tab.Reports
+        val today = com.polemarxos.phonevitals.data.DayLog.dayStart(System.currentTimeMillis())
+        val rows = (0 until 30).map { k ->
+            val d = com.polemarxos.phonevitals.data.DayLog.dayStart(today - k * 86_400_000L + 3_600_000L)
+            val s = day(d + 86_400_000L - 60_000L)
+            val sum = com.polemarxos.phonevitals.core.Analysis.summary(s, d, d + 86_400_000L, 60_000L, 42f)
+                .copy(screenOnMs = (3 + (k * 7 % 5)) * 3_600_000L, capacityMah = 5900 - k * 4 + (k * 13 % 7) * 10)
+            AppViewModel.DayRow(d, sum, k < 20)
+        }
+        vm.setPreviewDays(rows)
+        vm.setPreviewCharges(listOf(
+            com.polemarxos.phonevitals.core.ChargeSession(today + 3_600_000L, today + 2 * 3_600_000L, 18, 100, 64.5f, 39.2f, 34.1f, 1, false),
+            com.polemarxos.phonevitals.core.ChargeSession(today - 20 * 3_600_000L, today - 19 * 3_600_000L, 35, 80, 22.8f, 33.0f, 31.0f, 4, false)))
+        vm.logView = v
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun c1_charges() = shoot("build/layout/charges.png", 1.3f) { logView(it, com.polemarxos.phonevitals.ui.LogView.Charges) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun c2_screen() = shoot("build/layout/screentime.png", 1.3f) { logView(it, com.polemarxos.phonevitals.ui.LogView.Screen) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun c3_wear() = shoot("build/layout/wear.png", 1.3f) { logView(it, com.polemarxos.phonevitals.ui.LogView.Wear) }
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun c4_compare() = shoot("build/layout/compare.png", 1.3f) {
+        bench(it)
+        it.setPreviewOthers(listOf(OtherPhone("Samsung Galaxy S24", "15", FullResult(0, 1500, 5200, 2100, 210.0, 1800, 18.0, 1500, 1400.0, 1600.0, 30f, 36f))))
+    }
 
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
     @Test fun b5_settings() = shoot("build/layout/settings.png", 1.3f) { it.showSettings = true }

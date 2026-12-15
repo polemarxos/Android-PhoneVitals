@@ -43,6 +43,10 @@ import java.util.Locale
 
 enum class Tab { Monitor, Apps, Bench, System, Reports }
 
+enum class LogView(val label: String) { Days("Days"), Charges("Charging"), Screen("Screen time"), Wear("Battery wear") }
+
+data class OtherPhone(val model: String, val android: String, val result: FullResult)
+
 enum class Range(val label: String, val ms: Long) {
     H6("6 h", 6 * 3_600_000L), H24("24 h", 24 * 3_600_000L), D7("7 days", 7 * 86_400_000L), D30("30 days", 30 * 86_400_000L)
 }
@@ -52,7 +56,8 @@ data class PermState(val usage: Boolean = true, val notifications: Boolean = tru
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx: Context get() = getApplication()
     val prefs = Prefs(app)
-    private val db = Db.get(app)
+    /** Always the open database (backup/restore closes and reopens it). */
+    private val db: Db get() = Db.get(ctx)
     private val sampler = Sampler(app)
 
     var tab by mutableStateOf(Tab.Monitor)
@@ -196,15 +201,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val now = System.currentTimeMillis()
             val first = db.firstSampleTime()
             val today = DayLog.dayStart(now)
-            val todayS = load(today, now + 1)
+            val todayS = load(today - 6 * 3_600_000L, now + 1)
             val rows = ArrayList<DayRow>()
-            if (todayS.isNotEmpty()) rows += DayRow(today, Analysis.summary(todayS, today, DayLog.nextDay(today), interval, hot), true)
+            if (todayS.any { it.t >= today }) rows += DayRow(today, Analysis.summary(todayS, today, DayLog.nextDay(today), interval, hot), true)
             db.days().forEach { (d, json) ->
                 if (d < today) rows += DayRow(d, DayLog.fromJson(json), first != null && DayLog.nextDay(d) > first)
             }
             rows
         }
+        if (logView == LogView.Charges) loadCharges()
+        if (logView == LogView.Wear && designMah == null) {
+            designMah = withContext(Dispatchers.IO) { if (prefs.designMah > 0) prefs.designMah else SystemInfo.designCapacity(ctx) }
+        }
     }
+
+    var logView by mutableStateOf(LogView.Days)
+    var charges by mutableStateOf<List<com.polemarxos.phonevitals.core.ChargeSession>>(emptyList()); private set
+    var designMah by mutableStateOf<Int?>(null); private set
+
+    fun selectLogView(v: LogView) { logView = v; viewModelScope.launch { loadDays() } }
+
+    private suspend fun loadCharges() {
+        charges = withContext(Dispatchers.IO) {
+            try { DayLog.archiveCharges(db) } catch (_: Exception) {}
+            val saved = db.charges().mapNotNull { DayLog.chargeFromJson(it.second) }
+            val now = System.currentTimeMillis()
+            // Charges not saved yet (the one going on, or one that just ended); skip any that overlap a saved one.
+            val recent = com.polemarxos.phonevitals.core.History.chargeSessions(load(now - 3 * 86_400_000L, now + 1))
+                .filter { r -> saved.none { it.start <= r.end && r.start <= it.end } }
+            (saved + recent).sortedByDescending { it.start }
+        }
+    }
+
+    fun setPreviewCharges(c: List<com.polemarxos.phonevitals.core.ChargeSession>) { charges = c }
 
     fun openDayAt(start: Long?) { openDay = start; if (start != null) viewModelScope.launch { loadReport() } }
 
@@ -216,8 +245,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val hot = prefs.hotC.toFloat()
         val archived = days.firstOrNull { it.start == from }?.summary
         val (s, sum) = withContext(Dispatchers.IO) {
-            val s = load(from, to)
-            s to if (s.isNotEmpty()) Analysis.summary(s, from, to, interval, hot) else archived
+            val wide = load(from - 6 * 3_600_000L, to)
+            val s = wide.filter { it.t >= from }
+            s to if (s.isNotEmpty()) Analysis.summary(wide, from, to, interval, hot) else archived
         }
         reportSamples = s; report = sum; reportDetailed = s.isNotEmpty()
     }
@@ -297,6 +327,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val rows = withContext(Dispatchers.IO) { db.benches() }
             fullResults = rows.filter { it.kind == "full" }.mapNotNull { r -> FullResult.fromJson(r.t, r.data)?.let { r.id to it } }
             throttleResults = rows.filter { it.kind == "throttle" }.mapNotNull { r -> ThrottleResult.fromJson(r.t, r.data)?.let { r.id to it } }
+            others = rows.filter { it.kind == "other" }.mapNotNull { r ->
+                try {
+                    val o = org.json.JSONObject(r.data)
+                    FullResult.fromJson(o.optLong("t", r.t), r.data)?.let { r.id to OtherPhone(o.optString("m", "Other phone"), o.optString("a", ""), it) }
+                } catch (_: Exception) { null }
+            }
         }
     }
 
@@ -398,6 +434,86 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             reload()
         }
     }
+
+    // ---------------- Backup ----------------
+    var busy by mutableStateOf(false); private set
+
+    /** Copies the whole log (readings, day summaries, charges, benchmarks) to a file the user picked. */
+    fun backup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            busy = true
+            try {
+                withContext(Dispatchers.IO) {
+                    LoggerService.flush(db)
+                    Db.reset() // closing writes everything into the main file
+                    val f = ctx.getDatabasePath(Db.NAME)
+                    ctx.contentResolver.openOutputStream(uri, "wt")!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+                }
+                say("Backup saved")
+            } catch (e: Exception) {
+                say("Backup failed: ${e.message}")
+            } finally { busy = false }
+        }
+    }
+
+    /** Replaces the log with a backup file. */
+    fun restore(uri: android.net.Uri) {
+        viewModelScope.launch {
+            busy = true
+            val wasLogging = LoggerService.running
+            try {
+                withContext(Dispatchers.IO) {
+                    val tmp = java.io.File(ctx.cacheDir, "restore.db")
+                    ctx.contentResolver.openInputStream(uri)!!.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                    val ok = try {
+                        android.database.sqlite.SQLiteDatabase.openDatabase(tmp.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { d ->
+                            d.rawQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='samples'", null).use { it.moveToFirst() && it.getInt(0) == 1 }
+                        }
+                    } catch (_: Exception) { false }
+                    if (!ok) { tmp.delete(); throw RuntimeException("this is not a PhoneVitals backup") }
+                    if (wasLogging) LoggerService.stop(ctx)
+                    delay(700)
+                    Db.reset()
+                    val f = ctx.getDatabasePath(Db.NAME)
+                    listOf("", "-wal", "-shm", "-journal").forEach { java.io.File(f.path + it).delete() }
+                    tmp.copyTo(f, overwrite = true); tmp.delete()
+                    db.readableDatabase // opens it and brings an older backup up to date
+                }
+                if (wasLogging) LoggerService.start(ctx)
+                say("Backup restored")
+                reload(); loadDays(); loadBench()
+            } catch (e: Exception) {
+                if (wasLogging && !LoggerService.running) LoggerService.start(ctx)
+                say("Restore failed: ${e.message}")
+            } finally { busy = false }
+        }
+    }
+
+    // ---------------- Compare with other phones ----------------
+    var others by mutableStateOf<List<Pair<Long, OtherPhone>>>(emptyList()); private set
+
+    /** A short text with this phone's latest result, to paste into PhoneVitals on another phone. */
+    fun shareCode(r: FullResult): String {
+        val o = org.json.JSONObject(r.toJson()).apply {
+            put("m", "${android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${android.os.Build.MODEL}")
+            put("a", android.os.Build.VERSION.RELEASE); put("t", r.t)
+        }
+        return "PV1:" + android.util.Base64.encodeToString(o.toString().toByteArray(), android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)
+    }
+
+    fun addOther(code: String): Boolean {
+        return try {
+            val raw = code.trim().substringAfter("PV1:", "")
+            if (raw.isEmpty()) return false
+            val json = String(android.util.Base64.decode(raw, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP))
+            val o = org.json.JSONObject(json)
+            FullResult.fromJson(o.optLong("t"), json) ?: return false
+            viewModelScope.launch { withContext(Dispatchers.IO) { db.addBench(System.currentTimeMillis(), "other", json) }; loadBench() }
+            true
+        } catch (_: Exception) { false }
+    }
+
+    fun setPreviewOthers(o: List<OtherPhone>) { others = o.mapIndexed { i, x -> i.toLong() to x } }
 
     // ---------------- Updates ----------------
     var update by mutableStateOf<Updater.Update?>(null)

@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.polemarxos.phonevitals.core.Sample
 
 /** The log (one small row per stored sample) and the benchmark results. */
-class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vitals.db", null, 3) {
+class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vitals.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -16,6 +16,7 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vita
         )
         db.execSQL("CREATE TABLE bench (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, kind TEXT, data TEXT)")
         db.execSQL(DAYS)
+        db.execSQL(CHARGES)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -25,6 +26,7 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vita
             db.execSQL("UPDATE samples SET cpu = NULL")
         }
         if (oldVersion < 3) db.execSQL(DAYS)
+        if (oldVersion < 4) db.execSQL(CHARGES)
     }
 
     fun insert(samples: List<Sample>) {
@@ -101,11 +103,26 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "vita
         return out
     }
 
-    fun clearDays() { writableDatabase.delete("days", null, null) }
+    fun clearDays() { writableDatabase.delete("days", null, null); writableDatabase.delete("charges", null, null) }
+
+    fun putCharge(start: Long, data: String) {
+        writableDatabase.insertWithOnConflict("charges", null, ContentValues().apply { put("start", start); put("data", data) }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun charges(): List<Pair<Long, String>> {
+        val out = ArrayList<Pair<Long, String>>()
+        readableDatabase.rawQuery("SELECT start, data FROM charges ORDER BY start DESC", null).use { c -> while (c.moveToNext()) out += c.getLong(0) to c.getString(1) }
+        return out
+    }
 
     companion object {
         private const val DAYS = "CREATE TABLE days (day INTEGER PRIMARY KEY, data TEXT)"
+        private const val CHARGES = "CREATE TABLE charges (start INTEGER PRIMARY KEY, data TEXT)"
+        const val NAME = "vitals.db"
         @Volatile private var instance: Db? = null
         fun get(context: Context): Db = instance ?: synchronized(this) { instance ?: Db(context.applicationContext).also { instance = it } }
+
+        /** Closes the database (backup and restore copy the file); the next [get] opens it again. */
+        fun reset() = synchronized(this) { instance?.close(); instance = null }
     }
 }
