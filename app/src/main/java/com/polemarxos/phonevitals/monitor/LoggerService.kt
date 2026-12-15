@@ -304,10 +304,10 @@ object Notifications {
         for (m in 0..2) if (m != mode) try { nm.cancel(loggerId(m)) } catch (_: Exception) {}
     }
 
-    /** Refreshes the logging notification (nothing to do while it is hidden). */
+    /** Refreshes the logging notification (nothing to do once it is turned off). */
     fun updateLogger(ctx: Context, n: Notification) {
         val mode = Prefs(ctx).notifMode
-        if (mode != 2) notify(ctx, loggerId(mode), n)
+        if (mode != 2 || !hiddenTurnedOff(ctx)) notify(ctx, loggerId(mode), n)
     }
     const val OVERLAY_ID = 2
 

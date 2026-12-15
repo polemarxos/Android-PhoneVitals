@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -100,10 +100,9 @@ private fun OverlayPreview(vm: AppViewModel) {
         p.ovWarn && v.batTemp != null && v.batTemp >= p.hotC - 4 -> Color(0xFFFFC94A)
         else -> Color(p.ovTextColor)
     }
-    // A stand-in for the screen below, laid out like the chosen position
-    Box(Modifier.fillMaxWidth().height(120.dp).background(Color(0xFF2B3140), RoundedCornerShape(12.dp)).padding(12.dp),
+    // A stand-in for the screen, with the box where the chosen position puts it
+    Box(Modifier.fillMaxWidth().heightIn(min = 120.dp).background(Color(0xFF2B3140), RoundedCornerShape(12.dp)).padding(12.dp),
         contentAlignment = when (p.ovPos) { 1 -> Alignment.TopCenter; 2 -> Alignment.TopEnd; 3 -> Alignment.BottomStart; 4 -> Alignment.BottomEnd; else -> Alignment.TopStart }) {
-        Text("Game or app below", Modifier.align(Alignment.Center), color = Color(0xFF6B7385), style = MaterialTheme.typography.bodySmall)
         Text(
             text,
             Modifier.background(Color(OverlayText.withAlpha(p.ovBgColor, p.ovBgAlpha)), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp),

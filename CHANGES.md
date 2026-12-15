@@ -1,5 +1,10 @@
 # Changes
 
+## 1.9.0
+- New **Overlay** tab (next to Monitor): choose what the overlay shows (battery temperature, %, current, power, CPU load and temperature, GPU and camera temperature, RAM used, heat status, time), full or short labels, layout (a line per part, one line, each value on its own line), position (corners, top centre, or where you drag it), text colour, background colour and opacity, text size, font, refresh rate, warning colours, *taps go through* (taps reach the game below), and hide it while PhoneVitals is open. Live preview; changes apply to the overlay at once. Reset to defaults.
+- The overlay hides itself while PhoneVitals is open (it covered the title), except on the Overlay tab.
+- Fixed: hiding the logging notification still didn't work. Android shows a background-service notification even on a channel the app turned off; only you can turn it off. *Hide notification* and Settings → Notification → Hidden now open Android's switch for it (turn it off there); logging keeps running. Settings shows whether it is off yet.
+
 ## 1.8.4
 - The live overlay now labels the battery temperature ("Battery 24.2°C"), like CPU, GPU and Camera.
 - Settings: "Logging notification" is now simply "Notification".
