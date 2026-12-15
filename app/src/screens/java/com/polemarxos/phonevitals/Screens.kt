@@ -179,6 +179,25 @@ class Screens {
         it.setPreviewOthers(listOf(OtherPhone("Samsung Galaxy S24", "15", FullResult(0, 1500, 5200, 2100, 210.0, 1800, 18.0, 1500, 1400.0, 1600.0, 30f, 36f))))
     }
 
+    /** The tall home-screen widget, 2 × 3 cells, over a photo-like background. */
+    @Test fun c5_widget() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val frame = android.widget.FrameLayout(ctx).apply { setBackgroundColor(0xFF6B7B5A.toInt()) }
+        val s = day(System.currentTimeMillis()).last().copy(tempC = 32.5f, level = 43, currentMa = -318, cpuTempC = 37.2f, gpuTempC = 36.1f, voltageMv = 3870)
+        val rv = android.widget.RemoteViews(ctx.packageName, R.layout.widget_tall)
+        com.polemarxos.phonevitals.monitor.Widget.fill(ctx, rv, s, true)
+        val v = rv.apply(ctx, frame)
+        val d = ctx.resources.displayMetrics.density
+        frame.addView(v, android.widget.FrameLayout.LayoutParams((180 * d).toInt(), (270 * d).toInt()))
+        val spec = android.view.View.MeasureSpec.makeMeasureSpec((180 * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
+        val hs = android.view.View.MeasureSpec.makeMeasureSpec((270 * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
+        frame.measure(spec, hs); frame.layout(0, 0, frame.measuredWidth, frame.measuredHeight)
+        val bmp = android.graphics.Bitmap.createBitmap(frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888)
+        frame.draw(android.graphics.Canvas(bmp))
+        java.io.File("build/layout").mkdirs()
+        java.io.FileOutputStream("build/layout/widget.png").use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
     @Test fun b5_settings() = shoot("build/layout/settings.png", 1.3f) { it.showSettings = true }
 }
