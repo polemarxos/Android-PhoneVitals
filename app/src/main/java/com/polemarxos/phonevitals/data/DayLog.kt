@@ -78,7 +78,7 @@ object DayLog {
             s.topApps.forEach { a ->
                 put(JSONObject().apply {
                     put("app", a.app); put("ms", a.ms); put("avg", a.avgTemp.toDouble()); put("max", a.maxTemp.toDouble())
-                    opt("drain", a.avgDrainMa); opt("cpu", a.avgCpuTemp?.toDouble())
+                    opt("drain", a.avgDrainMa); opt("cpu", a.avgCpuTemp?.toDouble()); put("mah", a.drainMah)
                 })
             }
         })
@@ -95,7 +95,7 @@ object DayLog {
             (0 until apps.length()).map { i ->
                 val a = apps.getJSONObject(i)
                 Analysis.AppStat(a.getString("app"), a.getLong("ms"), a.getDouble("avg").toFloat(), a.getDouble("max").toFloat(),
-                    if (a.has("drain")) a.getInt("drain") else null, a.f("cpu"))
+                    if (a.has("drain")) a.getInt("drain") else null, a.f("cpu"), a.optDouble("mah", 0.0))
             },
             o.f("cpu"), o.f("gpu"), if (o.has("cap")) o.getInt("cap") else null,
             o.optJSONObject("night")?.let { n ->

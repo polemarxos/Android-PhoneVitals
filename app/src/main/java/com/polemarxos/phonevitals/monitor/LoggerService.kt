@@ -194,7 +194,7 @@ object Notifications {
             "Lower the brightness or graphics settings, take it out of its case, or take a break."
         val open = PendingIntent.getActivity(ctx, 11, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, ALERT_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat).setContentTitle("$name is heating the phone: %.1f °C".format(Locale.US, s.tempC))
+            .setSmallIcon(R.drawable.ic_stat).setContentTitle("Phone hot while using $name: %.1f °C".format(Locale.US, s.tempC))
             .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true).setContentIntent(open).build()
         notify(ctx, 200, n)

@@ -35,7 +35,12 @@ object Analysis {
             }
         }
 
-    data class AppStat(val app: String, val ms: Long, val avgTemp: Float, val maxTemp: Float, val avgDrainMa: Int?, val avgCpuTemp: Float?)
+    /**
+     * Per app, while it was on screen. [drainMah] is the battery charge used off the charger (the phone's whole current:
+     * screen, radio and background work included). Temperatures are kept for files but not shown: the battery heats
+     * and cools too slowly to say which app caused it.
+     */
+    data class AppStat(val app: String, val ms: Long, val avgTemp: Float, val maxTemp: Float, val avgDrainMa: Int?, val avgCpuTemp: Float?, val drainMah: Double = 0.0)
 
     /** Time in the foreground and temperature per app (only while the screen was on). */
     fun appStats(samples: List<Sample>, end: Long, interval: Long): List<AppStat> {
@@ -53,7 +58,8 @@ object Analysis {
         return map.map { (k, a) ->
             AppStat(k, a.ms, (a.temp / a.ms).toFloat(), a.max,
                 if (a.drainMs > 0) (a.drain / a.drainMs).toInt() else null,
-                if (a.cpuMs > 0) (a.cpu / a.cpuMs).toFloat() else null)
+                if (a.cpuMs > 0) (a.cpu / a.cpuMs).toFloat() else null,
+                a.drain / 3_600_000.0)
         }.sortedByDescending { it.ms }
     }
 

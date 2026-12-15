@@ -55,7 +55,7 @@ fun MonitorScreen(vm: AppViewModel) {
             LineChart(series, from, to, { "${it.toInt()}°" }, xLabel = xl)
             if (s.isNotEmpty()) {
                 val max = s.maxBy { it.tempC }
-                Hint("Highest ${fmt1(max.tempC)} °C at ${dateTimeText(max.t)}" + (max.app?.let { " – ${com.polemarxos.phonevitals.monitor.Apps.label(LocalContext.current, it)}" } ?: ""))
+                Hint("Battery highest ${fmt1(max.tempC)} °C at ${dateTimeText(max.t)}" + if (max.plugged) " (charging)" else "")
             }
         }
         Section("Battery level") {

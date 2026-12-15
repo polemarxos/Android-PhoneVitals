@@ -90,7 +90,7 @@ private fun DayList(vm: AppViewModel) {
             }) {
                 if (s == null) { Hint("No summary"); return@Section }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BigValue(s.maxTemp?.let { "${fmt1(it)} °C" } ?: "–", "Hottest", s.maxTemp?.let { tempColor(it, hot) } ?: Orange, Modifier.weight(1f))
+                    BigValue(s.maxTemp?.let { "${fmt1(it)} °C" } ?: "–", "Battery max", s.maxTemp?.let { tempColor(it, hot) } ?: Orange, Modifier.weight(1f))
                     BigValue(durationText(s.screenOnMs), "Screen on", Sky, Modifier.weight(1f))
                     BigValue(s.drainPerHour?.let { String.format(Locale.US, "%.1f%%/h", it) } ?: "–", "Drain", Green, Modifier.weight(1f))
                 }
@@ -143,12 +143,12 @@ private fun DayDetail(vm: AppViewModel, from: Long) {
                 }
             }
             if (r.topApps.isNotEmpty()) item {
-                Section("Most used apps") {
+                Section("Apps on screen") {
                     r.topApps.forEach { a ->
                         Row(Modifier.fillMaxWidth()) {
                             Text(Apps.label(ctx, a.app), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(durationText(a.ms), color = Sky, style = MaterialTheme.typography.bodyMedium)
-                            Text("  ${fmt1(a.avgTemp)} °C", color = tempColor(a.avgTemp, hot), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            if (a.drainMah >= 1) Text("  ${a.drainMah.toInt()} mAh", color = Green, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -181,11 +181,11 @@ private fun SummaryCard(r: Analysis.Summary, hot: Int) {
     val ctx = LocalContext.current
     Section("Summary") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigValue(r.maxTemp?.let { "${fmt1(it)} °C" } ?: "–", "Hottest", r.maxTemp?.let { tempColor(it, hot) } ?: Orange, Modifier.weight(1f))
+            BigValue(r.maxTemp?.let { "${fmt1(it)} °C" } ?: "–", "Battery max", r.maxTemp?.let { tempColor(it, hot) } ?: Orange, Modifier.weight(1f))
             BigValue(durationText(r.screenOnMs), "Screen on", Sky, Modifier.weight(1f))
             BigValue(r.drainPerHour?.let { String.format(Locale.US, "%.1f%%/h", it) } ?: "–", "Drain", Green, Modifier.weight(1f))
         }
-        r.maxTempAt?.let { t -> LabelRow("Hottest moment", timeText(t) + (r.maxTempApp?.let { " · " + Apps.label(ctx, it) } ?: "")) }
+        r.maxTempAt?.let { t -> LabelRow("Hottest battery at", timeText(t)) }
         r.avgTemp?.let { LabelRow("Average temperature", "${fmt1(it)} °C" + (r.minTemp?.let { m -> " (lowest ${fmt1(m)})" } ?: "")) }
         r.maxCpuTemp?.let { LabelRow("Hottest CPU", "${fmt1(it)} °C") }
         r.maxGpuTemp?.let { LabelRow("Hottest GPU", "${fmt1(it)} °C") }

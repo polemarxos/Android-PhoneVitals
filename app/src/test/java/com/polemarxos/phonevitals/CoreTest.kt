@@ -70,6 +70,8 @@ class CoreTest {
         assertEquals(35f, st["x"]!!.avgTemp, 0.01f)
         assertEquals(40f, st["x"]!!.maxTemp, 0.01f)
         assertEquals(1000, st["y"]!!.avgDrainMa)
+        assertEquals(1000.0 / 60, st["y"]!!.drainMah, 0.01)   // 1000 mA for one minute
+        assertEquals(2 * 300.0 / 60, st["x"]!!.drainMah, 0.01)
         assertEquals(2, st.size)
     }
 

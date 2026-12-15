@@ -15,7 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -69,7 +69,7 @@ fun App(vm: AppViewModel) {
         topBar = {
             TopAppBar(
                 title = { Text(if (vm.showSettings) "Settings" else when (vm.tab) {
-                    Tab.Monitor -> "PhoneVitals"; Tab.Apps -> "What heats the phone"; Tab.Bench -> "Benchmark"
+                    Tab.Monitor -> "PhoneVitals"; Tab.Apps -> "Battery usage"; Tab.Bench -> "Benchmark"
                     Tab.System -> "System"; Tab.Reports -> "Logs"
                 }) },
                 navigationIcon = { if (vm.showSettings) IconButton(onClick = { vm.showSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
@@ -80,7 +80,7 @@ fun App(vm: AppViewModel) {
         bottomBar = {
             if (!vm.showSettings) NavigationBar {
                 NavigationBarItem(vm.tab == Tab.Monitor, { vm.tab = Tab.Monitor }, { Icon(Icons.Filled.MonitorHeart, null) }, label = { NavLabel("Monitor") })
-                NavigationBarItem(vm.tab == Tab.Apps, { vm.tab = Tab.Apps }, { Icon(Icons.Filled.Apps, null) }, label = { NavLabel("Apps") })
+                NavigationBarItem(vm.tab == Tab.Apps, { vm.tab = Tab.Apps }, { Icon(Icons.Filled.BatteryChargingFull, null) }, label = { NavLabel("Usage") })
                 NavigationBarItem(vm.tab == Tab.Bench, { vm.tab = Tab.Bench }, { Icon(Icons.Filled.Speed, null) }, label = { NavLabel("Bench") })
                 NavigationBarItem(vm.tab == Tab.System, { vm.tab = Tab.System }, { Icon(Icons.Filled.PhoneAndroid, null) }, label = { NavLabel("System") })
                 NavigationBarItem(vm.tab == Tab.Reports, { vm.tab = Tab.Reports }, { Icon(Icons.Filled.Assessment, null) }, label = { NavLabel("Logs") })

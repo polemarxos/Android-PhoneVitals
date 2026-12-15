@@ -1,5 +1,11 @@
 # Changes
 
+## 1.3.0
+- The Apps tab is now **Battery usage**: for each app, the battery used while it was on screen (mAh and % of the battery), the average current and the time on screen. Sort by most battery, most time or highest drain.
+- Removed temperatures per app (in Battery usage, day summaries and next to the hottest moment): the battery heats and cools too slowly to say which app caused it, so those numbers were misleading.
+- "Hottest" is now labelled **Battery max**, and the Monitor tab says when the highest temperature happened while charging.
+- The "phone hot" alert says which app was open ("Phone hot while using …") instead of claiming the app caused it.
+
 ## 1.2.1
 - Fixed: the Battery wear graph showed separate dots instead of a line.
 

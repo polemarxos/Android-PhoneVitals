@@ -141,6 +141,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var appStats by mutableStateOf<List<Analysis.AppStat>>(emptyList()); private set
     var drainRate by mutableStateOf<Float?>(null); private set
     var storedCount by mutableStateOf(0L); private set
+    /** Battery capacity (mAh) for turning mAh into % in Battery usage. */
+    var capacityMah by mutableStateOf<Int?>(null)
 
     fun selectRange(r: Range) { range = r; viewModelScope.launch { reload() } }
 
@@ -174,6 +176,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Quad(s, Analysis.appStats(s, to, interval), Analysis.drainPerHour(recent), db.count())
         }
         samples = s; samplesFrom = from; samplesTo = to; appStats = stats; drainRate = rate; storedCount = count
+        if (capacityMah == null) capacityMah = withContext(Dispatchers.IO) {
+            Analysis.capacityMah(s) ?: prefs.designMah.takeIf { it > 0 } ?: SystemInfo.designCapacity(ctx)
+        }
         if (tab == Tab.Reports) { if (openDay == null) loadDays() else if (openDay == DayLog.dayStart(to)) loadReport() }
     }
 
