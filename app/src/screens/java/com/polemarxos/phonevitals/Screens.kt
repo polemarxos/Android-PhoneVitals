@@ -207,5 +207,9 @@ class Screens {
     @Test fun c6_bench_all() = shoot("build/layout/bench_all.png", 1.3f) { bench(it) }
 
     @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    @Test fun c7_overlay() = shoot("build/layout/overlay.png", 1.3f) { monitor(it); it.tab = Tab.Overlay }
+
+    @Test fun c8_overlay_normal() = shoot("build/layout/overlay_1x.png") { monitor(it); it.tab = Tab.Overlay }
+
     @Test fun b5_settings() = shoot("build/layout/settings.png", 1.3f) { it.showSettings = true }
 }

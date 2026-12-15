@@ -110,7 +110,7 @@ class LoggerService : Service() {
             ACTION_PAUSE -> { Prefs(this).logging = false; stopSelf(); return START_NOT_STICKY }
             ACTION_SAMPLE_NOW, ACTION_HIDE -> {
                 // Hide: logging keeps running, only the notification goes away (Android 13+; older Android minimizes it)
-                if (intent.action == ACTION_HIDE) Prefs(this).notifMode = if (android.os.Build.VERSION.SDK_INT >= 33) 2 else 1
+                if (intent.action == ACTION_HIDE) Prefs(this).notifMode = 1
                 // Settings changed: post the notification again (its channel may have changed), restart the loop.
                 try {
                     ServiceCompat.startForeground(this, Notifications.loggerId(Prefs(this).notifMode), notification(latest), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
@@ -204,7 +204,12 @@ class LoggerService : Service() {
 
     private fun notification(s: Sample?): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val hide = PendingIntent.getService(this, 1, Intent(this, LoggerService::class.java).setAction(ACTION_HIDE), PendingIntent.FLAG_IMMUTABLE)
+        // Android 13+: opens PhoneVitals, which switches to the hidden channel and opens Android's switch for it.
+        // Older Android: minimizes it (no status-bar icon).
+        val hide = if (android.os.Build.VERSION.SDK_INT >= 33)
+            PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).setAction(ACTION_HIDE)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
+        else PendingIntent.getService(this, 1, Intent(this, LoggerService::class.java).setAction(ACTION_HIDE), PendingIntent.FLAG_IMMUTABLE)
         val title = if (s == null) "Logging phone vitals" else buildString {
             append(String.format(Locale.US, "Battery %.1f °C", s.tempC))
             s.cpuTempC?.let { append(String.format(Locale.US, " · CPU %.0f °C", it)) }
@@ -268,13 +273,21 @@ class LoggerService : Service() {
 object Notifications {
     const val LOGGER_CHANNEL = "logger"
     const val LOGGER_MIN_CHANNEL = "logger_min"
-    const val LOGGER_OFF_CHANNEL = "logger_off"
+    const val LOGGER_OFF_CHANNEL = "logger_off" // old (1.7–1.8.4), deleted
+    const val LOGGER_HIDDEN_CHANNEL = "logger_hidden"
+
+    /** The user turned off the "hidden" channel (or all of PhoneVitals' notifications), so nothing shows. */
+    fun hiddenTurnedOff(ctx: Context): Boolean {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return false
+        if (!nm.areNotificationsEnabled()) return true
+        return nm.getNotificationChannel(LOGGER_HIDDEN_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+    }
 
     /**
      * Channel for the logging notification. Android needs a notification for the logger, but lets the user minimize
      * it, or (Android 13+) switch it off while the logger keeps running.
      */
-    fun loggerChannel(mode: Int): String = when (mode) { 1 -> LOGGER_MIN_CHANNEL; 2 -> LOGGER_OFF_CHANNEL; else -> LOGGER_CHANNEL }
+    fun loggerChannel(mode: Int): String = when (mode) { 1 -> LOGGER_MIN_CHANNEL; 2 -> LOGGER_HIDDEN_CHANNEL; else -> LOGGER_CHANNEL }
     const val ALERT_CHANNEL = "alerts"
     const val OVERLAY_CHANNEL = "overlay"
     const val LOGGER_ID = 1
@@ -306,11 +319,12 @@ object Notifications {
         nm.createNotificationChannel(NotificationChannel(LOGGER_MIN_CHANNEL, "Background logging (minimized)", NotificationManager.IMPORTANCE_MIN).apply {
             description = "No icon in the status bar; only in the pulled-down list"; setShowBadge(false)
         })
-        try {
-            nm.createNotificationChannel(NotificationChannel(LOGGER_OFF_CHANNEL, "Background logging (hidden)", NotificationManager.IMPORTANCE_NONE).apply {
-                description = "Not shown at all; logging continues"; setShowBadge(false)
-            })
-        } catch (_: Exception) {}
+        // Hidden: Android doesn't let an app hide its own foreground-service notification (it shows a channel the app
+        // created as "off" anyway). The user turns this channel off in Android's settings; logging keeps running.
+        nm.createNotificationChannel(NotificationChannel(LOGGER_HIDDEN_CHANNEL, "Background logging (turn off to hide)", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Turn this off to hide the logging notification. Logging keeps running."; setShowBadge(false)
+        })
+        try { nm.deleteNotificationChannel(LOGGER_OFF_CHANNEL) } catch (_: Exception) {}
         nm.createNotificationChannel(NotificationChannel(OVERLAY_CHANNEL, "Live overlay", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         nm.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "Alerts", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "Phone too hot, charging too hot, battery reached the charge limit"

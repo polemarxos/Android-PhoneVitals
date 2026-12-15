@@ -6,7 +6,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -22,13 +21,16 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.polemarxos.phonevitals.R
 import com.polemarxos.phonevitals.core.Battery
+import com.polemarxos.phonevitals.core.OvItem
+import com.polemarxos.phonevitals.core.OvValues
+import com.polemarxos.phonevitals.core.OverlayText
 import com.polemarxos.phonevitals.data.Prefs
 import java.util.Locale
 import kotlin.math.abs
 
 /**
- * A small floating box over other apps (games) with battery temperature, power and CPU clock load,
- * refreshed every 2 seconds. Drag it to move it; it remembers where it was.
+ * A small floating box over other apps (games) with the values chosen in the Overlay tab (battery, CPU, GPU,
+ * camera temperature, power, RAM…), in the chosen colours and place. Drag it to move it; it remembers where it was.
  */
 class OverlayService : Service() {
     private var view: TextView? = null
@@ -79,16 +81,16 @@ class OverlayService : Service() {
         return START_STICKY
     }
 
+    private var lp: WindowManager.LayoutParams? = null
+    private var hidden = false
+
+    private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
+
     @SuppressLint("ClickableViewAccessibility")
     private fun show() {
         val wm = getSystemService(WindowManager::class.java) ?: return
-        val dp = { v: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt() }
         val tv = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = android.graphics.Typeface.MONOSPACE
             setPadding(dp(8f), dp(5f), dp(8f), dp(5f))
-            background = GradientDrawable().apply { cornerRadius = dp(8f).toFloat(); setColor(0xB3101521.toInt()) }
             text = "PhoneVitals"
         }
         val lp = WindowManager.LayoutParams(
@@ -96,11 +98,20 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = prefs.overlayX; y = prefs.overlayY }
+        )
+        this.lp = lp
+        styleView(tv); place(lp)
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0
         tv.setOnTouchListener { v, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; true }
+                MotionEvent.ACTION_DOWN -> {
+                    if (lp.gravity != (Gravity.TOP or Gravity.START)) {
+                        // From a corner: carry on from where the box is on screen now
+                        val loc = IntArray(2); v.getLocationOnScreen(loc)
+                        lp.gravity = Gravity.TOP or Gravity.START; lp.x = loc[0]; lp.y = loc[1]
+                    }
+                    downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; true
+                }
                 MotionEvent.ACTION_MOVE -> {
                     lp.x = startX + (e.rawX - downX).toInt(); lp.y = startY + (e.rawY - downY).toInt()
                     try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
@@ -112,41 +123,104 @@ class OverlayService : Service() {
                     lp.x = lp.x.coerceIn(0, maxOf(0, m.widthPixels - v.width / 2))
                     lp.y = lp.y.coerceIn(0, maxOf(0, m.heightPixels - v.height))
                     try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
-                    if (abs(e.rawX - downX) > 4 || abs(e.rawY - downY) > 4) { prefs.overlayX = lp.x; prefs.overlayY = lp.y }
+                    if (abs(e.rawX - downX) > 4 || abs(e.rawY - downY) > 4) { prefs.overlayX = lp.x; prefs.overlayY = lp.y; prefs.ovPos = 5 }
                     true
                 }
                 else -> false
             }
         }
         try { wm.addView(tv, lp); view = tv } catch (_: Exception) { stopSelf(); return }
-        if (getSystemService(android.os.PowerManager::class.java)?.isInteractive != false) handler.post(tick)
+        instance = this
+        applyHidden() // also starts the readings when it is visible
     }
+
+    /** Colours, font, size and background from the Overlay tab. */
+    private fun styleView(tv: TextView) {
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, prefs.ovTextSp.toFloat())
+        tv.typeface = when (prefs.ovFont) {
+            1 -> android.graphics.Typeface.DEFAULT
+            2 -> android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            else -> android.graphics.Typeface.MONOSPACE
+        }
+        tv.setTextColor(prefs.ovTextColor)
+        tv.background = GradientDrawable().apply { cornerRadius = dp(8f).toFloat(); setColor(OverlayText.withAlpha(prefs.ovBgColor, prefs.ovBgAlpha)) }
+    }
+
+    /** Position (a corner, or where it was dragged) and whether taps go through. */
+    private fun place(lp: WindowManager.LayoutParams) {
+        val mx = dp(6f); val top = dp(34f); val bottom = dp(52f)
+        when (prefs.ovPos) {
+            0 -> { lp.gravity = Gravity.TOP or Gravity.START; lp.x = mx; lp.y = top }
+            1 -> { lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; lp.x = 0; lp.y = top }
+            2 -> { lp.gravity = Gravity.TOP or Gravity.END; lp.x = mx; lp.y = top }
+            3 -> { lp.gravity = Gravity.BOTTOM or Gravity.START; lp.x = mx; lp.y = bottom }
+            4 -> { lp.gravity = Gravity.BOTTOM or Gravity.END; lp.x = mx; lp.y = bottom }
+            else -> { lp.gravity = Gravity.TOP or Gravity.START; lp.x = prefs.overlayX; lp.y = prefs.overlayY }
+        }
+        val through = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (prefs.ovTouchThrough) {
+            lp.flags = lp.flags or through
+            // Android 12+ only lets taps pass through a window that is at most 80% opaque.
+            lp.alpha = 0.8f
+        } else { lp.flags = lp.flags and through.inv(); lp.alpha = 1f }
+    }
+
+    /** Applies changed settings at once. */
+    fun restyle() {
+        val v = view ?: return; val lp = lp ?: return
+        styleView(v); place(lp)
+        try { getSystemService(WindowManager::class.java)?.updateViewLayout(v, lp) } catch (_: Exception) {}
+        handler.removeCallbacks(tick)
+        if (!hidden && getSystemService(android.os.PowerManager::class.java)?.isInteractive != false) handler.post(tick)
+    }
+
+    private fun applyHidden() {
+        val h = prefs.ovHideInApp && appVisible && !onOverlayTab
+        hidden = h
+        view?.visibility = if (h) android.view.View.GONE else android.view.View.VISIBLE
+        handler.removeCallbacks(tick)
+        if (!h && view != null && getSystemService(android.os.PowerManager::class.java)?.isInteractive != false) handler.post(tick)
+    }
+
+    private val timeFmt = java.text.SimpleDateFormat("HH:mm", Locale.getDefault())
 
     private val tick = object : Runnable {
         override fun run() {
             val v = view ?: return
+            if (hidden) return
             try {
+                val items = prefs.ovItems
                 val s = sampler.read(withApp = false)
-                val load = Cpu.clockLoad()
-                val cpuT = s.cpuTempC
-                val cam = try { Thermal.temps().camera } catch (_: Exception) { null }
-                v.text = buildString {
-                    append(String.format(Locale.US, "Battery %.1f°C  %+d mA  %.1f W", s.tempC, s.currentMa, s.watts))
-                    append('\n')
-                    append("CPU ").append(load?.let { "$it%" } ?: "–")
-                    if (cpuT != null) append(String.format(Locale.US, " %.0f°C", cpuT))
-                    s.gpuTempC?.let { append(String.format(Locale.US, "  GPU %.0f°C", it)) }
-                    cam?.let { append('\n').append(String.format(Locale.US, "Camera %.0f°C", it)) }
-                    if (s.thermal > 0) append("  ").append(Battery.thermalName(s.thermal))
-                }
-                v.setTextColor(when { s.tempC >= prefs.hotC -> 0xFFFF6B6B.toInt(); s.tempC >= prefs.hotC - 4 -> 0xFFFFC94A.toInt(); else -> Color.WHITE })
+                val vals = OvValues(
+                    batTemp = s.tempC, batPct = s.level, currentMa = s.currentMa, watts = s.watts,
+                    cpuLoad = if (OvItem.CpuLoad in items) Cpu.clockLoad() else null,
+                    cpuTemp = s.cpuTempC, gpuTemp = s.gpuTempC,
+                    camTemp = if (OvItem.CamTemp in items) try { Thermal.temps().camera } catch (_: Exception) { null } else null,
+                    ramPct = if (OvItem.Ram in items) ramPct() else null,
+                    thermal = if (s.thermal > 0) Battery.thermalName(s.thermal) else null,
+                    time = timeFmt.format(java.util.Date()),
+                )
+                v.text = OverlayText.build(items, vals, prefs.ovLayout, prefs.ovShortLabels)
+                v.setTextColor(when {
+                    !prefs.ovWarn -> prefs.ovTextColor
+                    s.tempC >= prefs.hotC -> 0xFFFF6B6B.toInt()
+                    s.tempC >= prefs.hotC - 4 -> 0xFFFFC94A.toInt()
+                    else -> prefs.ovTextColor
+                })
             } catch (_: Exception) {}
-            handler.postDelayed(this, 2000)
+            handler.postDelayed(this, prefs.ovRefreshSec * 1000L)
         }
     }
 
+    private fun ramPct(): Int? = try {
+        val mi = android.app.ActivityManager.MemoryInfo()
+        getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(mi)
+        if (mi.totalMem > 0) ((mi.totalMem - mi.availMem) * 100 / mi.totalMem).toInt() else null
+    } catch (_: Exception) { null }
+
     override fun onDestroy() {
         running = false
+        if (instance === this) instance = null
         handler.removeCallbacks(tick)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         view?.let { try { getSystemService(WindowManager::class.java)?.removeView(it) } catch (_: Exception) {} }
@@ -157,6 +231,18 @@ class OverlayService : Service() {
     companion object {
         const val ACTION_STOP = "com.polemarxos.phonevitals.OVERLAY_STOP"
         @Volatile var running = false; private set
+        private var instance: OverlayService? = null
+        /** PhoneVitals is on screen / its Overlay tab is open (main thread only). */
+        private var appVisible = false
+        private var onOverlayTab = false
+
+        /** Settings changed in the Overlay tab: apply them now. */
+        fun restyle() { instance?.restyle() }
+
+        fun setAppState(visible: Boolean, overlayTab: Boolean) {
+            appVisible = visible; onOverlayTab = overlayTab
+            instance?.applyHidden()
+        }
         fun start(ctx: Context) { try { ContextCompat.startForegroundService(ctx, Intent(ctx, OverlayService::class.java)) } catch (_: Exception) {} }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, OverlayService::class.java)) }
     }

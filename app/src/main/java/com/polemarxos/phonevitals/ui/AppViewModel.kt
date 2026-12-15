@@ -41,7 +41,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-enum class Tab { Monitor, Apps, Bench, System, Reports }
+enum class Tab { Monitor, Overlay, Apps, Bench, System, Reports }
 
 enum class LogView(val label: String) { Days("Days"), Charges("Charging"), Screen("Screen time"), Wear("Battery wear") }
 
@@ -91,6 +91,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setVisible(v: Boolean) {
         visible = v
+        syncOverlay()
         if (v) { refreshPerms(); changed(); startTicker() }
     }
 
@@ -498,6 +499,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The logger picks up the new notification refresh at once. */
     fun applyNotifRefresh() { if (LoggerService.running) LoggerService.sampleNow(ctx) }
+
+    /** Android 13+: the logging notification moves to its own channel, and Android's switch for it opens. */
+    fun hideNotification() {
+        prefs.notifMode = 2; changed()
+        com.polemarxos.phonevitals.monitor.Notifications.createChannels(ctx)
+        applyNotifRefresh()
+        if (!com.polemarxos.phonevitals.monitor.Notifications.hiddenTurnedOff(ctx)) {
+            say("Turn off this notification with the switch at the top; logging keeps running")
+            com.polemarxos.phonevitals.monitor.Permissions.openChannel(ctx, com.polemarxos.phonevitals.monitor.Notifications.LOGGER_HIDDEN_CHANNEL)
+        }
+    }
+
+    /** The overlay is hidden while PhoneVitals is open, except on the Overlay tab. */
+    fun syncOverlay() { OverlayService.setAppState(visible, tab == Tab.Overlay) }
+
+    fun updateOverlay(block: Prefs.() -> Unit) { prefs.block(); changed(); OverlayService.restyle(); syncOverlay() }
 
     fun setRetention(d: Int) {
         prefs.retentionDays = d; changed()

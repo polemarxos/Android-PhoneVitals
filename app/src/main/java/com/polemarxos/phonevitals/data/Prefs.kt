@@ -33,6 +33,32 @@ class Prefs(context: Context) {
     var overlay: Boolean get() = b("overlay", true); set(v) = setB("overlay", v)
     var overlayX: Int get() = i("overlayX", 24); set(v) = setI("overlayX", v)
     var overlayY: Int get() = i("overlayY", 160); set(v) = setI("overlayY", v)
+    /** What the overlay shows (keys of [com.polemarxos.phonevitals.core.OvItem]). */
+    var ovItems: Set<com.polemarxos.phonevitals.core.OvItem>
+        get() = com.polemarxos.phonevitals.core.OvItem.parse(sp.getString("ovItems", null))
+        set(v) = sp.edit { putString("ovItems", com.polemarxos.phonevitals.core.OvItem.join(v)) }
+    var ovLayout: Int get() = i("ovLayout", 0); set(v) = setI("ovLayout", v)
+    var ovShortLabels: Boolean get() = b("ovShort", false); set(v) = setB("ovShort", v)
+    /** 0 top left, 1 top centre, 2 top right, 3 bottom left, 4 bottom right, 5 where it was dragged ([overlayX], [overlayY]). */
+    var ovPos: Int get() = i("ovPos", 5); set(v) = setI("ovPos", v)
+    var ovTextColor: Int get() = i("ovText", 0xFFFFFFFF.toInt()); set(v) = setI("ovText", v)
+    var ovBgColor: Int get() = i("ovBg", 0xFF101521.toInt()); set(v) = setI("ovBg", v)
+    /** Background opacity, 0–100 %. */
+    var ovBgAlpha: Int get() = i("ovBgAlpha", 70); set(v) = setI("ovBgAlpha", v)
+    var ovTextSp: Int get() = i("ovTextSp", 11); set(v) = setI("ovTextSp", v)
+    /** 0 monospace, 1 normal, 2 bold. */
+    var ovFont: Int get() = i("ovFont", 0); set(v) = setI("ovFont", v)
+    var ovRefreshSec: Int get() = i("ovRefresh", 2).coerceIn(1, 10); set(v) = setI("ovRefresh", v)
+    /** Text turns yellow/red when the battery gets hot. */
+    var ovWarn: Boolean get() = b("ovWarn", true); set(v) = setB("ovWarn", v)
+    /** Taps go through the overlay to the app below (it can't be dragged then). */
+    var ovTouchThrough: Boolean get() = b("ovThrough", false); set(v) = setB("ovThrough", v)
+    /** Hide the overlay while PhoneVitals itself is open (except on its Overlay tab). */
+    var ovHideInApp: Boolean get() = b("ovHideInApp", true); set(v) = setB("ovHideInApp", v)
+
+    fun resetOverlayStyle() = sp.edit {
+        listOf("ovItems", "ovLayout", "ovShort", "ovPos", "ovText", "ovBg", "ovBgAlpha", "ovTextSp", "ovFont", "ovRefresh", "ovWarn", "ovThrough", "ovHideInApp").forEach { remove(it) }
+    }
 
     /** Battery cells in series that Android reports as one (some Xiaomi phones): voltage, and so watts, × this. */
     var cells: Int get() = i("cells", 1).coerceIn(1, 2); set(v) = setI("cells", v)

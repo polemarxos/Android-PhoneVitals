@@ -52,6 +52,11 @@ object Permissions {
     fun openOverlay(ctx: Context) = start(ctx,
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")), details(ctx))
 
+    /** Android's page for one notification channel (with its on/off switch at the top). */
+    fun openChannel(ctx: Context, channel: String) = start(ctx,
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, channel),
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName), details(ctx))
+
     fun openNotificationSettings(ctx: Context) = start(ctx,
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName), details(ctx))
 

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
@@ -51,6 +52,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) vm.startServices()
         setContent { MaterialTheme(colorScheme = AppColors) { App(vm) } }
+        if (savedInstanceState == null) handle(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); handle(intent) }
+
+    /** "Hide notification" in the logging notification. */
+    private fun handle(i: android.content.Intent?) {
+        if (i?.action == com.polemarxos.phonevitals.monitor.LoggerService.ACTION_HIDE) { i.action = null; vm.hideNotification() }
     }
 
     override fun onStart() { super.onStart(); vm.setVisible(true) }
@@ -63,13 +72,14 @@ fun App(vm: AppViewModel) {
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { for (m in vm.messages) snack.showSnackbar(m) }
     LaunchedEffect(Unit) { vm.checkForUpdate(manual = false) }
+    LaunchedEffect(vm.tab, vm.showSettings) { vm.syncOverlay() }
     BackHandler(enabled = vm.showSettings) { if (vm.showDiagnostics) vm.showDiagnostics = false else vm.showSettings = false }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(if (vm.showSettings) (if (vm.showDiagnostics) "Diagnostics" else "Settings") else when (vm.tab) {
-                    Tab.Monitor -> "PhoneVitals"; Tab.Apps -> "Battery usage"; Tab.Bench -> "Benchmark"
+                    Tab.Monitor -> "PhoneVitals"; Tab.Overlay -> "Overlay"; Tab.Apps -> "Battery usage"; Tab.Bench -> "Benchmark"
                     Tab.System -> "System"; Tab.Reports -> "Logs"
                 }) },
                 navigationIcon = { if (vm.showSettings) IconButton(onClick = { if (vm.showDiagnostics) vm.showDiagnostics = false else vm.showSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
@@ -80,6 +90,7 @@ fun App(vm: AppViewModel) {
         bottomBar = {
             if (!vm.showSettings) NavigationBar {
                 NavigationBarItem(vm.tab == Tab.Monitor, { vm.tab = Tab.Monitor }, { Icon(Icons.Filled.MonitorHeart, null) }, label = { NavLabel("Monitor") })
+                NavigationBarItem(vm.tab == Tab.Overlay, { vm.tab = Tab.Overlay }, { Icon(Icons.Filled.Layers, null) }, label = { NavLabel("Overlay") })
                 NavigationBarItem(vm.tab == Tab.Apps, { vm.tab = Tab.Apps }, { Icon(Icons.Filled.BatteryChargingFull, null) }, label = { NavLabel("Usage") })
                 NavigationBarItem(vm.tab == Tab.Bench, { vm.tab = Tab.Bench }, { Icon(Icons.Filled.Speed, null) }, label = { NavLabel("Bench") })
                 NavigationBarItem(vm.tab == Tab.System, { vm.tab = Tab.System }, { Icon(Icons.Filled.PhoneAndroid, null) }, label = { NavLabel("System") })
@@ -92,6 +103,7 @@ fun App(vm: AppViewModel) {
             if (vm.showSettings) { if (vm.showDiagnostics) DiagnosticsScreen(vm) else SettingsScreen(vm) }
             else when (vm.tab) {
                 Tab.Monitor -> MonitorScreen(vm)
+                Tab.Overlay -> OverlayScreen(vm)
                 Tab.Apps -> AppsScreen(vm)
                 Tab.Bench -> BenchScreen(vm)
                 Tab.System -> SystemScreen(vm)
