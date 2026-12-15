@@ -29,6 +29,13 @@ object BenchMath {
 
     fun storageScore(writeMBs: Double, readMBs: Double): Int = ((writeMBs + readMBs) / 2).toInt()
 
+    /** Percent of [others] below [mine] (ties count half), 0..100; null without others. */
+    fun percentile(mine: Int, others: List<Int>): Int? {
+        if (others.isEmpty()) return null
+        val below = others.count { it < mine } + others.count { it == mine } / 2.0
+        return (below * 100 / others.size).toInt()
+    }
+
     data class ThrottlePoint(val sec: Int, val score: Int, val tempC: Float, val thermal: Int, val cpuTempC: Float?, val gpuTempC: Float? = null)
 
     data class Stability(val peak: Int, val lowest: Int, val last: Int, val percent: Int, val maxTemp: Float)

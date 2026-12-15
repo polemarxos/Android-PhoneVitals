@@ -137,6 +137,9 @@ fun SettingsScreen(vm: AppViewModel) {
         Section("About") {
             Text("PhoneVitals ${Updater.currentVersion}", style = MaterialTheme.typography.bodyMedium)
             Hint("Temperature and battery log, what heats the phone, battery health, system info and benchmarks. Everything stays on the phone.")
+            SwitchRow("Share benchmark results online", "Phone model, code name, Android version and scores go to the Agora server for the online ranking. No personal data.", p.shareBench) { v ->
+                vm.update { shareBench = v }; if (v) vm.uploadPending()
+            }
             SwitchRow("Check for updates at start", null, p.checkUpdates) { v -> vm.update { checkUpdates = v } }
             TextButton(onClick = { vm.checkForUpdate(manual = true) }) { Text("Check for updates now") }
             TextButton(onClick = { uri.openUri("https://github.com/${Updater.REPO}") }) { Text("github.com/${Updater.REPO}") }

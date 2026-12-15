@@ -108,6 +108,10 @@ class Screens {
                 FullResult(now - 9 * 86_400_000L, 1870, 6380, 2610, 261.0, 2100, 21.0, 1800, 1600.0, 2000.0, 30.1f, 36.9f)),
             listOf(ThrottleResult(now - 7_200_000, 10, pts)),
         )
+        val me = com.polemarxos.phonevitals.bench.Online.device
+        fun ph(d: String, m: String, sc: Int, u: Int) = com.polemarxos.phonevitals.bench.Online.Phone(d, "X", m, u * 3, u, sc, sc + 400, sc / 8, sc / 3, sc / 5, sc / 6, sc / 7)
+        vm.setPreviewOnline(listOf(ph("dada", "Galaxy S26 Ultra", 15200, 41), ph(me, "Xiaomi 17 Ultra", 14800, 12), ph("husky", "Pixel 10 Pro", 11900, 30), ph("ruby", "Redmi Note 14 Pro", 7400, 55)),
+            (1..20).map { com.polemarxos.phonevitals.bench.Online.Run(now - it * 3_600_000L, 13800 + it * 90, 1890, 6420, 2650, 2140, 1830, it == 3) })
     }
 
     private fun system(vm: AppViewModel) {

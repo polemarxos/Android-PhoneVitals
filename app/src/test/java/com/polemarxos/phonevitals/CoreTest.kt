@@ -260,6 +260,14 @@ class CoreTest {
         assertNull(History.wearPct(listOf(0L to 5000), 5000))
     }
 
+    @Test fun percentile() {
+        assertEquals(50, BenchMath.percentile(100, listOf(50, 150)))
+        assertEquals(100, BenchMath.percentile(200, listOf(50, 150)))
+        assertEquals(0, BenchMath.percentile(10, listOf(50, 150)))
+        assertEquals(50, BenchMath.percentile(100, listOf(100)))   // a tie counts half
+        assertNull(BenchMath.percentile(100, emptyList()))
+    }
+
     @Test fun versions() {
         assertTrue(Versions.isNewer("1.0.10", "1.0.9"))
         assertFalse(Versions.isNewer("v1.0.0", "1.0.0"))

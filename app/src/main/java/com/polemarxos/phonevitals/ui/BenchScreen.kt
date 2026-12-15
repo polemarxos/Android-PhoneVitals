@@ -16,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,7 +38,7 @@ import java.util.Locale
 
 @Composable
 fun BenchScreen(vm: AppViewModel) {
-    LaunchedEffect(Unit) { vm.loadBench() }
+    LaunchedEffect(Unit) { vm.loadBench(); vm.loadOnline() }
     val running = vm.benchPhase != null
     val view = LocalView.current
     DisposableEffect(running) {
@@ -84,6 +85,7 @@ fun BenchScreen(vm: AppViewModel) {
                 ThrottleView(r)
             }
         }
+        OnlineRanking(vm)
         ComparePhones(vm)
         if (full.size > 1) {
             Section("History") {
@@ -213,5 +215,51 @@ private fun ComparePhones(vm: AppViewModel) {
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { adding = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun OnlineRanking(vm: AppViewModel) {
+    val me = com.polemarxos.phonevitals.bench.Online.device
+    val list = vm.ranking
+    Section("Online ranking", action = {
+        TextButton(onClick = { vm.loadOnline(force = true) }, enabled = !vm.onlineLoading) { Text(if (vm.onlineLoading) "Loading…" else "Refresh") }
+    }) {
+        vm.onlineError?.let { Hint("Couldn't load the ranking: $it.") }
+        if (list.isEmpty() && vm.onlineError == null) Hint(if (vm.onlineLoading) "Loading…" else "No results online yet.")
+        if (list.isNotEmpty()) {
+            val pos = list.indexOfFirst { it.device == me }
+            val mine = list.getOrNull(pos)
+            val myBest = vm.fullResults.map { it.second }.filter { !it.readCached }.maxOfOrNull { it.total }
+            if (mine != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigValue("#${pos + 1}", "of ${list.size} phones", Green, Modifier.weight(1f))
+                    BigValue("${mine.score}", "${mine.model} (median)", Sky, Modifier.weight(1f))
+                    BigValue(myBest?.toString() ?: "–", "Your best", Violet, Modifier.weight(1f))
+                }
+                val others = vm.myModelRuns.filter { !it.mine }.map { it.total }
+                val pct = myBest?.let { BenchMath.percentile(it, others) }
+                if (pct != null) Hint("Your phone beats $pct% of the ${others.size} other result(s) from the ${mine.model} (${mine.units} phone(s)). Lower usually means heat, a background task or a newer/older system.")
+                else Hint("No other ${mine.model} results yet to compare with.")
+            } else Hint("Your phone isn't in the ranking yet: run the benchmark (with sharing on in Settings).")
+            val top = list.take(15) + (if (pos >= 15) listOf(list[pos]) else emptyList())
+            val max = list.first().score.coerceAtLeast(1).toFloat()
+            top.forEach { p ->
+                val i = list.indexOf(p)
+                val isMe = p.device == me
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text("${i + 1}. ${p.model}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (isMe) FontWeight.SemiBold else FontWeight.Normal, color = if (isMe) Green else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text("${p.score}", color = if (isMe) Green else Sky, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    MiniBar(p.score / max, if (isMe) Green else Sky)
+                    Hint("CPU ${p.cpu1 ?: "–"} / ${p.cpuN ?: "–"} · GPU ${p.gpu ?: "–"} · ${p.units} phone(s), ${p.runs} run(s)")
+                }
+            }
+        }
+        Hint(if (vm.prefs.shareBench) "Your results are shared anonymously: phone model, code name, Android version and scores only. Turn it off in Settings."
+            else "Sharing is off (Settings), so your results aren't in this ranking.")
     }
 }

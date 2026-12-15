@@ -359,6 +359,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val rows = withContext(Dispatchers.IO) { db.benches() }
             fullResults = rows.filter { it.kind == "full" }.mapNotNull { r -> FullResult.fromJson(r.t, r.data)?.let { r.id to it } }
             throttleResults = rows.filter { it.kind == "throttle" }.mapNotNull { r -> ThrottleResult.fromJson(r.t, r.data)?.let { r.id to it } }
+            uploadPending()
             others = rows.filter { it.kind == "other" }.mapNotNull { r ->
                 try {
                     val o = org.json.JSONObject(r.data)
@@ -367,6 +368,62 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    // ---------------- Online ranking ----------------
+    var ranking by mutableStateOf<List<com.polemarxos.phonevitals.bench.Online.Phone>>(emptyList()); private set
+    var myModelRuns by mutableStateOf<List<com.polemarxos.phonevitals.bench.Online.Run>>(emptyList()); private set
+    var onlineError by mutableStateOf<String?>(null); private set
+    var onlineLoading by mutableStateOf(false); private set
+    private var onlineAt = 0L
+
+    /**
+     * Uploads results not uploaded yet (when sharing is on). Results made before 1.8.0 aren't sent: their storage read
+     * came from memory and would spoil the ranking.
+     */
+    private var uploading = false
+
+    fun uploadPending(announce: Boolean = false) {
+        if (previewOnly || !prefs.shareBench || uploading) return
+        uploading = true
+        viewModelScope.launch {
+          try {
+            val done = prefs.benchUploaded.toMutableSet()
+            val todo = fullResults.map { it.second }.filter { !it.readCached && it.t.toString() !in done }.sortedBy { it.t }
+            var rank = 0
+            for (r in todo) {
+                try {
+                    rank = withContext(Dispatchers.IO) { com.polemarxos.phonevitals.bench.Online.upload(ctx, r) }
+                    done += r.t.toString(); prefs.benchUploaded = done
+                } catch (e: Exception) {
+                    if (announce) say("Not shared online yet: ${e.message}. It will be sent later.")
+                    return@launch
+                }
+            }
+            if (todo.isNotEmpty()) {
+                if (announce && rank > 0) say("Shared online: your phone model is #$rank")
+                loadOnline(force = true)
+            }
+          } finally { uploading = false }
+        }
+    }
+
+    fun loadOnline(force: Boolean = false) {
+        if (previewOnly || onlineLoading) return
+        if (!force && System.currentTimeMillis() - onlineAt < 60_000L && ranking.isNotEmpty()) return
+        onlineLoading = true; onlineError = null
+        viewModelScope.launch {
+            try {
+                val (list, mine) = withContext(Dispatchers.IO) {
+                    com.polemarxos.phonevitals.bench.Online.ranking() to com.polemarxos.phonevitals.bench.Online.myModel(ctx).second
+                }
+                ranking = list; myModelRuns = mine; onlineAt = System.currentTimeMillis()
+            } catch (e: Exception) {
+                onlineError = if (e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException) "No connection to the Agora server" else (e.message ?: "error")
+            } finally { onlineLoading = false }
+        }
+    }
+
+    fun setPreviewOnline(r: List<com.polemarxos.phonevitals.bench.Online.Phone>, mine: List<com.polemarxos.phonevitals.bench.Online.Run>) { ranking = r; myModelRuns = mine }
 
     fun setPreviewBench(f: List<FullResult>, t: List<ThrottleResult>) {
         fullResults = f.mapIndexed { i, r -> i.toLong() to r }; throttleResults = t.mapIndexed { i, r -> i.toLong() to r }
@@ -383,6 +440,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 withContext(Dispatchers.IO) { db.addBench(r.t, "full", r.toJson()) }
                 say("Benchmark done: ${r.total} points")
+                uploadPending(announce = true)
             } catch (_: Benchmark.Cancelled) {
                 say("Benchmark cancelled")
             } catch (e: Exception) {

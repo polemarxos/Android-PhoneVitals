@@ -47,6 +47,13 @@ class Prefs(context: Context) {
     /** Logging notification: 0 = shown, 1 = minimized (no status-bar icon), 2 = hidden (Android 13+). */
     var notifMode: Int get() = i("notifMode", 0).let { if (it == 2 && android.os.Build.VERSION.SDK_INT < 33) 1 else it }; set(v) = setI("notifMode", v)
 
+    /** Upload benchmark results to the Agora server (anonymous). */
+    var shareBench: Boolean get() = b("shareBench", true); set(v) = setB("shareBench", v)
+    /** Random id of this install for the online ranking (made once, not tied to the phone or the person). */
+    var benchId: String get() = sp.getString("benchId", "") ?: ""; set(v) = sp.edit { putString("benchId", v) }
+    /** Start times of results already uploaded. */
+    var benchUploaded: Set<String> get() = sp.getStringSet("benchUploaded", emptySet()) ?: emptySet(); set(v) = sp.edit { putStringSet("benchUploaded", v) }
+
     var checkUpdates: Boolean get() = b("checkUpdates", true); set(v) = setB("checkUpdates", v)
     /** Battery design capacity typed by the user; 0 = use the value Android knows. */
     var designMah: Int get() = i("designMah", 0); set(v) = setI("designMah", v)
