@@ -1,5 +1,10 @@
 # Changes
 
+## 1.10.1
+- Widget: nothing is cut any more. All values of a widget use one text size, worked out for its real size, so the longest one fits and the tiles match; units (GB, W, mA, %) are drawn smaller than the numbers. Titles are in normal letters (Battery, Storage) and always fit.
+- RAM and storage can show **GB / MB used**, **GB / MB free** or **percent used**, and optionally the phone's total in the title ("RAM · 12 GB", "Storage · 512 GB"). The bar always shows how full it is.
+- The set-up screen's preview now opens at your widget's real size (marked "this widget"), so it shows the same layout as the home screen.
+
 ## 1.10.0
 - New home-screen widget design: tiles with a small title and a big value, clean and readable, in **8 sizes** from 1 × 1 to 4 × 3 (resize it; it picks the matching layout by itself).
 - Each widget is set up when you add it (and later: long-press → settings, or Settings → Style all widgets): what it shows and in which order (battery temperature, %, power, current, voltage, CPU, GPU and camera temperature, RAM, storage), **themes** (Dark glass, AMOLED, Light, Neon, Sunset, See-through) or **Custom** text, background and accent colours, background **opacity** (none to 100%), rounded or square corners, title row, bars, warning colours. Live preview at every size.
