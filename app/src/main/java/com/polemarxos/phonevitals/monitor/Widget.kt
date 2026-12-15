@@ -12,13 +12,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
-import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import com.polemarxos.phonevitals.R
 import com.polemarxos.phonevitals.core.Sample
 import com.polemarxos.phonevitals.core.WItem
-import com.polemarxos.phonevitals.core.WSize
 import com.polemarxos.phonevitals.core.WStyle
 import com.polemarxos.phonevitals.core.WValues
 import com.polemarxos.phonevitals.core.WidgetTiles
@@ -60,12 +58,12 @@ class Widget : AppWidgetProvider() {
     }
 
     companion object {
-        private val TILE = intArrayOf(R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5, R.id.t6, R.id.t7, R.id.t8, R.id.t9, R.id.t10, R.id.t11, R.id.t12)
-        private val TITLE = intArrayOf(R.id.t1_t, R.id.t2_t, R.id.t3_t, R.id.t4_t, R.id.t5_t, R.id.t6_t, R.id.t7_t, R.id.t8_t, R.id.t9_t, R.id.t10_t, R.id.t11_t, R.id.t12_t)
-        private val VALUE = intArrayOf(R.id.t1_v, R.id.t2_v, R.id.t3_v, R.id.t4_v, R.id.t5_v, R.id.t6_v, R.id.t7_v, R.id.t8_v, R.id.t9_v, R.id.t10_v, R.id.t11_v, R.id.t12_v)
-        private val BAR = intArrayOf(R.id.t1_b, R.id.t2_b, R.id.t3_b, R.id.t4_b, R.id.t5_b, R.id.t6_b, R.id.t7_b, R.id.t8_b, R.id.t9_b, R.id.t10_b, R.id.t11_b, R.id.t12_b)
-        private val ROW = intArrayOf(R.id.r1, R.id.r2, R.id.r3)
-        private val ICON = intArrayOf(R.id.t1_i, R.id.t2_i, R.id.t3_i, R.id.t4_i, R.id.t5_i, R.id.t6_i, R.id.t7_i, R.id.t8_i, R.id.t9_i, R.id.t10_i, R.id.t11_i, R.id.t12_i)
+        private val TILE = intArrayOf(R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5, R.id.t6, R.id.t7, R.id.t8, R.id.t9, R.id.t10, R.id.t11, R.id.t12, R.id.t13, R.id.t14, R.id.t15, R.id.t16)
+        private val TITLE = intArrayOf(R.id.t1_t, R.id.t2_t, R.id.t3_t, R.id.t4_t, R.id.t5_t, R.id.t6_t, R.id.t7_t, R.id.t8_t, R.id.t9_t, R.id.t10_t, R.id.t11_t, R.id.t12_t, R.id.t13_t, R.id.t14_t, R.id.t15_t, R.id.t16_t)
+        private val VALUE = intArrayOf(R.id.t1_v, R.id.t2_v, R.id.t3_v, R.id.t4_v, R.id.t5_v, R.id.t6_v, R.id.t7_v, R.id.t8_v, R.id.t9_v, R.id.t10_v, R.id.t11_v, R.id.t12_v, R.id.t13_v, R.id.t14_v, R.id.t15_v, R.id.t16_v)
+        private val BAR = intArrayOf(R.id.t1_b, R.id.t2_b, R.id.t3_b, R.id.t4_b, R.id.t5_b, R.id.t6_b, R.id.t7_b, R.id.t8_b, R.id.t9_b, R.id.t10_b, R.id.t11_b, R.id.t12_b, R.id.t13_b, R.id.t14_b, R.id.t15_b, R.id.t16_b)
+        private val ROW = intArrayOf(R.id.r1, R.id.r2, R.id.r3, R.id.r4)
+        private val ICON = intArrayOf(R.id.t1_i, R.id.t2_i, R.id.t3_i, R.id.t4_i, R.id.t5_i, R.id.t6_i, R.id.t7_i, R.id.t8_i, R.id.t9_i, R.id.t10_i, R.id.t11_i, R.id.t12_i, R.id.t13_i, R.id.t14_i, R.id.t15_i, R.id.t16_i)
         const val ACTION_REFRESH = "com.polemarxos.phonevitals.WIDGET_REFRESH"
 
         fun iconOf(title: String): Int = when {
@@ -111,10 +109,12 @@ class Widget : AppWidgetProvider() {
             return (h * 60).toInt().coerceAtMost(30 * 1440)
         }
 
-        fun layoutOf(size: WSize): Int = when (size) {
-            WSize.S1 -> R.layout.widget_s1; WSize.R2 -> R.layout.widget_r2; WSize.R4 -> R.layout.widget_r4
-            WSize.G4 -> R.layout.widget_g4; WSize.G6 -> R.layout.widget_g6; WSize.G8 -> R.layout.widget_g8
-            WSize.G9 -> R.layout.widget_g9; WSize.G12 -> R.layout.widget_g12
+        /** The generated layout with [cols] × [rows] tiles. */
+        fun layoutOf(cols: Int, rows: Int): Int = when ("${cols}x$rows") {
+            "1x1" -> R.layout.widget_grid_1x1; "1x2" -> R.layout.widget_grid_1x2; "1x3" -> R.layout.widget_grid_1x3; "1x4" -> R.layout.widget_grid_1x4
+            "2x1" -> R.layout.widget_grid_2x1; "2x2" -> R.layout.widget_grid_2x2; "2x3" -> R.layout.widget_grid_2x3; "2x4" -> R.layout.widget_grid_2x4
+            "3x1" -> R.layout.widget_grid_3x1; "3x2" -> R.layout.widget_grid_3x2; "3x3" -> R.layout.widget_grid_3x3; "3x4" -> R.layout.widget_grid_3x4
+            "4x1" -> R.layout.widget_grid_4x1; "4x2" -> R.layout.widget_grid_4x2; "4x3" -> R.layout.widget_grid_4x3; else -> R.layout.widget_grid_4x4
         }
 
         private fun current(ctx: Context): Sample? = LoggerService.latest ?: try { Sampler(ctx).read(withApp = false) } catch (_: Exception) { null }
@@ -149,22 +149,23 @@ class Widget : AppWidgetProvider() {
             return sb
         }
 
-        /** Fills one layout of [size], [wDp] × [hDp] dp on screen, with the tiles of [style]. */
-        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, size: WSize, style: WStyle, vals: WValues, time: Long?, wDp: Float, hDp: Float, id: Int = 0) {
+        /** Lays the widget out for its size ([wDp] × [hDp] dp): every chosen value, in the grid where they read best. */
+        fun grid(ctx: Context, style: WStyle, vals: WValues, wDp: Float, hDp: Float): com.polemarxos.phonevitals.core.WGrid {
+            val st = style.resolved()
+            return com.polemarxos.phonevitals.core.WLayout.choose(WidgetTiles.tiles(st.items, vals, Prefs(ctx).hotC, st), wDp, hDp, st)
+        }
+
+        /** Fills the layout of [g] with the tiles, colours and text sizes. */
+        @JvmStatic internal fun fill(ctx: Context, v: RemoteViews, g: com.polemarxos.phonevitals.core.WGrid, style: WStyle, vals: WValues, time: Long?, id: Int = 0) {
             val st = style.resolved()
             v.setImageViewResource(R.id.w_bg, if (st.rounded) R.drawable.widget_shape_round else R.drawable.widget_shape_square)
             v.setInt(R.id.w_bg, "setColorFilter", st.bg or (0xFF shl 24))
             v.setInt(R.id.w_bg, "setImageAlpha", st.alpha.coerceIn(0, 100) * 255 / 100)
-            val all = WidgetTiles.tiles(st.items, vals, Prefs(ctx).hotC, st)
-                .ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
-            // One size for all values and one for all titles, so that nothing is cut and the tiles match
-            val rowsUsed = (all.size + size.cols - 1) / size.cols
-            val g = com.polemarxos.phonevitals.core.WGeometry.of(size, wDp, hDp, st.header, rowsUsed, st.bars && all.any { it.pct != null })
-            val (tiles, icons, titleDp) = WidgetTiles.fitTitles(all, g.tileW, st.icons)
-            val valueDp = WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax)
+            val tiles = g.tiles; val icons = g.icons
             val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
+            val valueDp = g.valueDp; val titleDp = g.titleDp
             val accent = ColorStateList.valueOf(st.accent)
-            for (i in 0 until size.slots) {
+            for (i in 0 until g.slots) {
                 val t = tiles.getOrNull(i)
                 if (t == null) { v.setViewVisibility(TILE[i], View.GONE); continue }
                 v.setViewVisibility(TILE[i], View.VISIBLE)
@@ -185,12 +186,12 @@ class Widget : AppWidgetProvider() {
                     if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(BAR[i], "setProgressTintList", accent)
                 } else v.setViewVisibility(BAR[i], View.GONE)
             }
-            for (r in 0 until size.rows) v.setViewVisibility(ROW[r], if (tiles.size > r * size.cols) View.VISIBLE else View.GONE)
-            if (size.header) {
-                v.setViewVisibility(R.id.w_head, if (st.header) View.VISIBLE else View.GONE)
+            for (r in 0 until g.rows) v.setViewVisibility(ROW[r], if (tiles.size > r * g.cols) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.w_head, if (g.header) View.VISIBLE else View.GONE)
+            if (g.header) {
                 v.setTextColor(R.id.w_title, st.text)
                 v.setInt(R.id.w_icon, "setColorFilter", st.accent)
-                v.setTextViewText(R.id.w_status, if (vals.charging && size.cols >= 3) "⚡ Charging" else "") // no room at 2 columns
+                v.setTextViewText(R.id.w_status, if (!vals.charging) "" else if (g.wide) "⚡ Charging" else "⚡")
                 v.setTextColor(R.id.w_status, st.accent)
                 v.setTextViewText(R.id.w_time, time?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) } ?: "")
                 v.setTextColor(R.id.w_time, st.dimText())
@@ -199,16 +200,10 @@ class Widget : AppWidgetProvider() {
         }
 
         private fun views(ctx: Context, style: WStyle, vals: WValues, time: Long?, manager: AppWidgetManager, id: Int): RemoteViews {
+            // Laid out for the widget's real size; Android calls back with the new size after a resize
             val (w, h) = sizeDp(manager, id)
-            // Text sizes are worked out for the widget's real size; a layout bigger than that gets its own minimum size
-            fun rv(size: WSize) = RemoteViews(ctx.packageName, layoutOf(size)).also {
-                fill(ctx, it, size, style, vals, time, maxOf(w, size.minWdp), maxOf(h, size.minHdp), id)
-            }
-            if (Build.VERSION.SDK_INT >= 31) {
-                // The launcher picks the biggest layout that fits the widget's size, also while resizing.
-                return RemoteViews(WSize.entries.associate { SizeF(it.minWdp, it.minHdp) to rv(it) })
-            }
-            return rv(WSize.fit(w, h))
+            val g = grid(ctx, style, vals, w, h)
+            return RemoteViews(ctx.packageName, layoutOf(g.cols, g.rows)).also { fill(ctx, it, g, style, vals, time, id) }
         }
 
         /** What a tap on the widget does (chosen for each widget). */

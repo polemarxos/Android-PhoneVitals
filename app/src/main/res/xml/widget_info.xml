@@ -3,7 +3,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="com.polemarxos.phonevitals.ui.WidgetConfigActivity"
     android:description="@string/widget_desc"
-    android:initialLayout="@layout/widget_g4"
+    android:initialLayout="@layout/widget_grid_2x2"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="40dp"

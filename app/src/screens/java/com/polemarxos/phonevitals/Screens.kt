@@ -190,25 +190,25 @@ class Screens {
         val s = day(System.currentTimeMillis()).last().copy(tempC = 32.5f, level = 43, currentMa = -318, cpuTempC = 37.2f, gpuTempC = 36.1f, voltageMv = 3870, plugged = true)
         val vals = com.polemarxos.phonevitals.monitor.Widget.values(ctx, s, emptySet()).copy(camTemp = 33f, ramUsed = 7_400_000_000L, ramTotal = 11_600_000_000L, stUsed = 108_000_000_000L, stTotal = 490_000_000_000L, minutesLeft = 95)
         val cell = 76
-        val shots = listOf(
-            com.polemarxos.phonevitals.core.WSize.S1 to 1, com.polemarxos.phonevitals.core.WSize.R2 to 3, com.polemarxos.phonevitals.core.WSize.R4 to 4,
-            com.polemarxos.phonevitals.core.WSize.G4 to 1, com.polemarxos.phonevitals.core.WSize.G6 to 6, com.polemarxos.phonevitals.core.WSize.G8 to 2,
-            com.polemarxos.phonevitals.core.WSize.G9 to 4, com.polemarxos.phonevitals.core.WSize.G12 to 5,
-        )
-        val cells = mapOf("S1" to (1 to 1), "R2" to (2 to 1), "R4" to (4 to 1), "G4" to (2 to 2), "G6" to (3 to 2), "G8" to (4 to 2), "G9" to (3 to 3), "G12" to (4 to 3))
-        val totalH = shots.sumOf { cells.getValue(it.first.name).second * cell + 12 } + 12
+        // (cells wide, cells high, theme, how many values)
+        val shots = listOf(Triple(1 to 1, 1, 3), Triple(2 to 1, 3, 2), Triple(4 to 1, 4, 4), Triple(2 to 2, 1, 4),
+            Triple(3 to 2, 6, 6), Triple(4 to 2, 2, 8), Triple(3 to 3, 4, 6), Triple(4 to 3, 5, 11))
+        val totalH = shots.sumOf { (it.first.second * 92f).toInt() + 12 } + 12
         val frame = android.widget.FrameLayout(ctx).apply { setBackgroundColor(0xFF6B7B5A.toInt()) }
         var y = 12
-        for ((size, theme) in shots) {
-            val (cw, ch) = cells.getValue(size.name)
-            val style = com.polemarxos.phonevitals.core.WThemes.byId(theme)!!.let { com.polemarxos.phonevitals.core.WStyle().withTheme(it) }
-            val rv = android.widget.RemoteViews(ctx.packageName, com.polemarxos.phonevitals.monitor.Widget.layoutOf(size))
-            com.polemarxos.phonevitals.monitor.Widget.fill(ctx, rv, size, style.copy(items = com.polemarxos.phonevitals.core.WItem.entries.toList(), mem = theme % 3, memTotal = theme % 2 == 0), vals, s.t, cw * cell * 1f, ch * cell * 1f)
+        for ((cells, theme, count) in shots) {
+            val (cw, ch) = cells
+            val w = cw * 78f; val h = ch * 92f
+            val style = com.polemarxos.phonevitals.core.WStyle().withTheme(com.polemarxos.phonevitals.core.WThemes.byId(theme)!!)
+                .copy(items = com.polemarxos.phonevitals.core.WItem.entries.take(count), mem = theme % 3, memTotal = theme % 2 == 0)
+            val g = com.polemarxos.phonevitals.monitor.Widget.grid(ctx, style, vals, w, h)
+            val rv = android.widget.RemoteViews(ctx.packageName, com.polemarxos.phonevitals.monitor.Widget.layoutOf(g.cols, g.rows))
+            com.polemarxos.phonevitals.monitor.Widget.fill(ctx, rv, g, style, vals, s.t)
             val v = rv.apply(ctx, frame)
-            frame.addView(v, android.widget.FrameLayout.LayoutParams((cw * cell * d).toInt(), (ch * cell * d).toInt()).apply { topMargin = (y * d).toInt(); leftMargin = (12 * d).toInt() })
-            y += ch * cell + 12
+            frame.addView(v, android.widget.FrameLayout.LayoutParams((w * d).toInt(), (h * d).toInt()).apply { topMargin = (y * d).toInt(); leftMargin = (12 * d).toInt() })
+            y += h.toInt() + 12
         }
-        val spec = android.view.View.MeasureSpec.makeMeasureSpec(((4 * cell + 24) * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
+        val spec = android.view.View.MeasureSpec.makeMeasureSpec(((4 * 78 + 24) * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
         val hs = android.view.View.MeasureSpec.makeMeasureSpec((totalH * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
         frame.measure(spec, hs); frame.layout(0, 0, frame.measuredWidth, frame.measuredHeight)
         val bmp = android.graphics.Bitmap.createBitmap(frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888)
@@ -222,7 +222,7 @@ class Screens {
         val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 7_400_000_000L, 11_600_000_000L, 108_000_000_000L, 490_000_000_000L)
         compose.setContent {
             androidx.compose.material3.MaterialTheme(colorScheme = AppColors) {
-                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(items = com.polemarxos.phonevitals.core.WItem.DEFAULT.take(6), header = false), vals, 42, false, 198f to 290f, {}) {}
+                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(items = listOf(com.polemarxos.phonevitals.core.WItem.BatTemp, com.polemarxos.phonevitals.core.WItem.CpuTemp, com.polemarxos.phonevitals.core.WItem.GpuTemp, com.polemarxos.phonevitals.core.WItem.Ram, com.polemarxos.phonevitals.core.WItem.Storage, com.polemarxos.phonevitals.core.WItem.CamTemp), header = false), vals, 42, false, 198f to 290f, {}) {}
             }
         }
         compose.onRoot().captureRoboImage("build/layout/widget_setup.png")

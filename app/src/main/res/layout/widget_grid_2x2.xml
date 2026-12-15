@@ -5,15 +5,15 @@
     <ImageView android:id="@+id/w_bg" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitXY" android:src="@drawable/widget_shape_round" android:contentDescription="@null" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="6dp">
-        <LinearLayout android:id="@+id/w_head" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingBottom="2dp">
+        <LinearLayout android:id="@+id/w_head" android:layout_width="match_parent" android:layout_height="20dp"
+            android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="4dp">
             <ImageView android:id="@+id/w_icon" android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/ic_stat" android:contentDescription="@null" />
             <TextView android:id="@+id/w_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
-                android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="PhoneVitals" android:textColor="#FFF1F5F9" android:textSize="12sp" />
+                android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="PhoneVitals" android:textColor="#FFF1F5F9" android:textSize="12dp" />
             <TextView android:id="@+id/w_status" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp"
-                android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#FF22C55E" android:textSize="11sp" />
+                android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#FF22C55E" android:textSize="11dp" />
             <TextView android:id="@+id/w_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
-                android:text="" android:textColor="#A6F1F5F9" android:textSize="11sp" />
+                android:text="" android:textColor="#A6F1F5F9" android:textSize="11dp" />
         </LinearLayout>
         <LinearLayout android:id="@+id/r1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
             android:baselineAligned="false" android:orientation="horizontal">
@@ -29,7 +29,7 @@
                 </LinearLayout>
                 <TextView android:id="@+id/t1_v" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
                     android:maxLines="1" android:ellipsize="none" android:gravity="center_vertical" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"
-                    android:textColor="#FFF1F5F9" android:textSize="26dp" android:text="--" />
+                    android:textColor="#FFF1F5F9" android:textSize="20dp" android:text="--" />
                 <ProgressBar android:id="@+id/t1_b" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent"
                     android:layout_height="3dp" android:layout_marginTop="2dp" android:max="100" android:progress="0"
                     android:progressDrawable="@drawable/widget_bar" android:visibility="gone" />
@@ -46,7 +46,7 @@
                 </LinearLayout>
                 <TextView android:id="@+id/t2_v" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
                     android:maxLines="1" android:ellipsize="none" android:gravity="center_vertical" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"
-                    android:textColor="#FFF1F5F9" android:textSize="26dp" android:text="--" />
+                    android:textColor="#FFF1F5F9" android:textSize="20dp" android:text="--" />
                 <ProgressBar android:id="@+id/t2_b" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent"
                     android:layout_height="3dp" android:layout_marginTop="2dp" android:max="100" android:progress="0"
                     android:progressDrawable="@drawable/widget_bar" android:visibility="gone" />
@@ -66,7 +66,7 @@
                 </LinearLayout>
                 <TextView android:id="@+id/t3_v" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
                     android:maxLines="1" android:ellipsize="none" android:gravity="center_vertical" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"
-                    android:textColor="#FFF1F5F9" android:textSize="26dp" android:text="--" />
+                    android:textColor="#FFF1F5F9" android:textSize="20dp" android:text="--" />
                 <ProgressBar android:id="@+id/t3_b" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent"
                     android:layout_height="3dp" android:layout_marginTop="2dp" android:max="100" android:progress="0"
                     android:progressDrawable="@drawable/widget_bar" android:visibility="gone" />
@@ -83,7 +83,7 @@
                 </LinearLayout>
                 <TextView android:id="@+id/t4_v" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
                     android:maxLines="1" android:ellipsize="none" android:gravity="center_vertical" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"
-                    android:textColor="#FFF1F5F9" android:textSize="26dp" android:text="--" />
+                    android:textColor="#FFF1F5F9" android:textSize="20dp" android:text="--" />
                 <ProgressBar android:id="@+id/t4_b" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent"
                     android:layout_height="3dp" android:layout_marginTop="2dp" android:max="100" android:progress="0"
                     android:progressDrawable="@drawable/widget_bar" android:visibility="gone" />

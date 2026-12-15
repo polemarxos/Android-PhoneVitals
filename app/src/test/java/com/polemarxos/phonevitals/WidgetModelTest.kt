@@ -1,7 +1,6 @@
 package com.polemarxos.phonevitals
 
 import com.polemarxos.phonevitals.core.WItem
-import com.polemarxos.phonevitals.core.WSize
 import com.polemarxos.phonevitals.core.WStyle
 import com.polemarxos.phonevitals.core.WThemes
 import com.polemarxos.phonevitals.core.WValues
@@ -60,12 +59,20 @@ class WidgetModelTest {
         assertEquals(0x66123456, s.bgArgb())
     }
 
-    @Test fun sizeFits() {
-        assertEquals(WSize.S1, WSize.fit(60f, 60f))
-        assertEquals(WSize.R2, WSize.fit(140f, 70f))
-        assertEquals(WSize.G4, WSize.fit(140f, 140f))
-        assertEquals(WSize.G8, WSize.fit(300f, 140f))
-        assertEquals(WSize.G12, WSize.fit(320f, 260f))
-        assertEquals(WSize.S1, WSize.fit(10f, 10f))
+    @Test fun gridShowsEverySelection() {
+        val six = listOf("Battery" to "24.6°", "CPU" to "27°", "GPU" to "26°", "RAM" to "62%", "Storage" to "21%", "Camera" to "31°")
+            .map { com.polemarxos.phonevitals.core.WTile(it.first, it.second) }
+        // A 3 × 3-cell widget (about 198 × 290 dp): all six, in tall-enough tiles with icons
+        val g = com.polemarxos.phonevitals.core.WLayout.choose(six, 198f, 290f, WStyle(header = false))
+        assertEquals(6, g.tiles.size)
+        assert(g.slots >= 6 && (g.rows - 1) * g.cols < 6)
+        assert(g.icons) { "icons should fit: $g" }
+        assert(g.valueDp >= 20f) { "values too small: $g" }
+        // A 1 × 1 widget can't show six readable values: it shows the first ones
+        val small = com.polemarxos.phonevitals.core.WLayout.choose(six, 78f, 92f, WStyle())
+        assert(small.tiles.size in 1..4 && small.valueDp >= 14f) { "$small" }
+        // A wide 4 × 1 widget puts them in one or two rows
+        val wide = com.polemarxos.phonevitals.core.WLayout.choose(six.take(4), 312f, 92f, WStyle())
+        assertEquals(4 to 1, wide.cols to wide.rows)
     }
 }

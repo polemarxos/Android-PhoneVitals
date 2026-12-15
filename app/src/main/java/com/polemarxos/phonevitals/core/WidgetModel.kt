@@ -128,23 +128,23 @@ data class WValues(
 /** One tile: a small title, a big value, an optional bar (0–100) and a warning level (0 ok, 1 warm, 2 hot). */
 data class WTile(val title: String, val value: String, val pct: Int? = null, val warn: Int = 0)
 
-/** The widget sizes, from 1 × 1 to 4 × 3 cells; each has a layout with room for [slots] tiles. */
-enum class WSize(val label: String, val cols: Int, val rows: Int, val header: Boolean, val minWdp: Float, val minHdp: Float) {
-    S1("1 × 1", 1, 1, false, 40f, 40f),
-    R2("2 × 1", 2, 1, false, 100f, 40f),
-    R4("4 × 1", 4, 1, false, 220f, 40f),
-    G4("2 × 2", 2, 2, true, 100f, 100f),
-    G6("3 × 2", 3, 2, true, 170f, 100f),
-    G8("4 × 2", 4, 2, true, 230f, 100f),
-    G9("3 × 3", 3, 3, true, 170f, 170f),
-    G12("4 × 3", 4, 3, true, 230f, 170f);
+/** Home-screen sizes in cells, for the set-up preview (a cell is about 78 × 92 dp). */
+enum class WSize(val label: String, val cw: Int, val ch: Int) {
+    S1("1 × 1", 1, 1), R2("2 × 1", 2, 1), R4("4 × 1", 4, 1), G4("2 × 2", 2, 2), G6("3 × 2", 3, 2),
+    G8("4 × 2", 4, 2), G9("3 × 3", 3, 3), G12("4 × 3", 4, 3), G16("4 × 4", 4, 4);
 
-    val slots get() = cols * rows
+    val wDp get() = cw * 78f
+    val hDp get() = ch * 92f
 
     companion object {
-        /** The biggest layout that fits a widget of this size (dp). */
-        fun fit(wDp: Float, hDp: Float): WSize = entries.filter { it.minWdp <= wDp && it.minHdp <= hDp }.maxByOrNull { it.minWdp * it.minHdp } ?: S1
+        /** The cell size nearest to a widget of [wDp] × [hDp] dp. */
+        fun near(wDp: Float, hDp: Float): WSize = entries.minByOrNull { kotlin.math.abs(it.wDp - wDp) + kotlin.math.abs(it.hDp - hDp) } ?: G4
     }
+}
+
+/** How a widget is laid out: [cols] × [rows] tiles showing [tiles], with these text sizes (dp). */
+data class WGrid(val cols: Int, val rows: Int, val tiles: List<WTile>, val header: Boolean, val icons: Boolean, val valueDp: Float, val titleDp: Float, val wide: Boolean = false) {
+    val slots get() = cols * rows
 }
 
 object WidgetTiles {
@@ -243,39 +243,74 @@ object WidgetTiles {
     /** One size for every tile title (dp), at most 11. */
     fun titleSize(tiles: List<WTile>, tileW: Float, icons: Boolean = false): Float {
         val w = tileW - if (icons) ICON_ROOM else 0f
-        return minOf(11f, tiles.minOfOrNull { w / (ems(it.title) * 1.05f) } ?: 11f).coerceAtLeast(7.5f)
+        // Titles use the regular font, about 7% narrower than the medium one the em widths are measured for
+        return minOf(11f, tiles.minOfOrNull { w / (ems(it.title) * 0.98f) } ?: 11f).coerceAtLeast(7.5f)
     }
     /**
      * Makes every title fit at a readable size (at least 9 dp): first drops the totals ("RAM · 12 GB" → "RAM"),
      * then the icons. Returns the tiles, whether icons are shown and the title size.
      */
     fun fitTitles(tiles: List<WTile>, tileW: Float, icons: Boolean): Triple<List<WTile>, Boolean, Float> {
-        fun fits(t: List<WTile>, ic: Boolean) = titleSize(t, tileW, ic).let { it >= 9f }
+        fun fits(t: List<WTile>, ic: Boolean) = titleSize(t, tileW, ic).let { it >= 8.5f }
         if (fits(tiles, icons)) return Triple(tiles, icons, titleSize(tiles, tileW, icons))
         val short = tiles.map { it.copy(title = it.title.substringBefore(" · ")) }
         if (fits(short, icons)) return Triple(short, icons, titleSize(short, tileW, icons))
         return Triple(short, false, titleSize(short, tileW, false))
     }
 
-    /** Room taken by a title's icon (12 dp + 4 dp gap). */
-    const val ICON_ROOM = 16f
+    /** Room taken by a title's icon (12 dp + 3 dp gap). */
+    const val ICON_ROOM = 15f
 
     const val WARM = 0xFFF59E0B.toInt()
     const val HOT = 0xFFEF4444.toInt()
 }
 
-/** The space inside each tile of a widget [wDp] × [hDp] dp of [size]; matches the generated layouts. */
-data class WGeometry(val tileW: Float, val tileH: Float, val valueMax: Float) {
+/** The space inside each tile of a [cols] × [rows] widget of [wDp] × [hDp] dp; matches the generated layouts. */
+data class WGeometry(val tileW: Float, val tileH: Float) {
     companion object {
-        fun of(size: WSize, wDp: Float, hDp: Float, header: Boolean, rowsUsed: Int, bars: Boolean): WGeometry {
-            val pad = if (size == WSize.S1) 4f else 6f
-            val tilePad = if (size.cols <= 2) 8f else 6f
-            val head = if (header && size.header) 20f else 0f
-            val rows = rowsUsed.coerceIn(1, size.rows)
-            val tileW = (wDp - 2 * pad) / size.cols - 4f - 2 * tilePad
-            val tileH = (hDp - 2 * pad - head) / rows - 4f - 9f - 15f - (if (bars) 5f else 0f)
-            val max = when (size) { WSize.S1 -> 34f; WSize.R2, WSize.G4, WSize.G9 -> 30f; WSize.G6 -> 28f; else -> 26f }
-            return WGeometry(tileW.coerceAtLeast(20f), tileH.coerceAtLeast(10f), max)
+        const val HEADER_DP = 20f
+        fun pad(wDp: Float) = if (wDp < 90f) 4f else 6f
+        fun tilePad(cols: Int) = if (cols <= 2) 8f else 6f
+
+        fun of(cols: Int, rows: Int, wDp: Float, hDp: Float, header: Boolean, bars: Boolean): WGeometry {
+            val pad = pad(wDp)
+            val tileW = (wDp - 2 * pad) / cols - 4f - 2 * tilePad(cols)
+            val tileH = (hDp - 2 * pad - (if (header) HEADER_DP else 0f)) / rows - 4f - 9f - 14f - (if (bars) 5f else 0f)
+            return WGeometry(tileW.coerceAtLeast(12f), tileH.coerceAtLeast(8f))
         }
+    }
+}
+
+object WLayout {
+    const val MAX = 4
+    /** Values smaller than this are hard to read; then fewer tiles are shown (the first ones picked). */
+    const val READABLE_DP = 14f
+
+    /**
+     * Picks the grid (1–4 columns × 1–4 rows) that shows every tile with the biggest text, for a widget of
+     * [wDp] × [hDp] dp. If even the best grid would make the text unreadable, the last tiles are left out.
+     */
+    fun choose(all: List<WTile>, wDp: Float, hDp: Float, style: WStyle): WGrid {
+        val tiles = all.ifEmpty { listOf(WTile("PhoneVitals", "--")) }.take(MAX * MAX)
+        val headerFits = style.header && wDp >= 140f && hDp >= 150f
+        var fallback: WGrid? = null
+        for (n in tiles.size downTo 1) {
+            val shown = tiles.take(n)
+            val bars = style.bars && shown.any { it.pct != null }
+            var best: WGrid? = null
+            for (cols in 1..MAX) for (rows in 1..MAX) {
+                if (cols * rows < n || (rows - 1) * cols >= n) continue // no empty rows
+                val g = WGeometry.of(cols, rows, wDp, hDp, headerFits, bars)
+                val (t, icons, titleDp) = WidgetTiles.fitTitles(shown, g.tileW, style.icons)
+                val v = WidgetTiles.valueSize(t, g.tileW, g.tileH, 34f)
+                val grid = WGrid(cols, rows, t, headerFits, icons, v, titleDp, wide = wDp >= 220f)
+                // Bigger text wins; with nearly the same size, icons shown and fewer empty tiles win
+                fun score(x: WGrid) = x.valueDp + (if (x.icons) 0.6f else 0f) - (x.slots - x.tiles.size) * 0.3f
+                if (best == null || score(grid) > score(best)) best = grid
+            }
+            if (fallback == null) fallback = best
+            if (best != null && (best.valueDp >= READABLE_DP || n == 1)) return best
+        }
+        return fallback!!
     }
 }

@@ -103,7 +103,7 @@ class WidgetConfigActivity : ComponentActivity() {
 @Composable
 fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, real: Pair<Float, Float>? = null, onCancel: () -> Unit, onSave: (WStyle) -> Unit) {
     var st by remember { mutableStateOf(start) }
-    val realSize = real?.let { WSize.fit(it.first, it.second) }
+    val realSize = real?.let { WSize.near(it.first, it.second) }
     var size by remember { mutableStateOf(realSize ?: WSize.G4) }
     Scaffold(
         topBar = {
@@ -124,7 +124,7 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
                     WidgetPreview(st, vals, hot, size, if (size == realSize) real else null)
                 }
                 Choice("Size", WSize.entries, size, { if (it == realSize) "${it.label} (this widget)" else it.label }) { size = it }
-                Hint("Resize the widget on the home screen (long press → drag its edges); it picks the matching layout by itself.")
+                Hint("The widget arranges your values by itself to show all of them as big as possible. Resize it on the home screen with a long press → drag its edges.")
             }
             Section("Theme") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,48 +181,47 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
     }
 }
 
-/** The widget drawn as on the home screen, with the same text sizes ([real] = this widget's size in dp). */
+/** The widget drawn as on the home screen, laid out exactly like it ([real] = this widget's size in dp). */
 @Composable
 fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pair<Float, Float>? = null) {
     val st = style.resolved()
-    val (cw, ch) = when (size) { WSize.S1 -> 1 to 1; WSize.R2 -> 2 to 1; WSize.R4 -> 4 to 1; WSize.G4 -> 2 to 2; WSize.G6 -> 3 to 2; WSize.G8 -> 4 to 2; WSize.G9 -> 3 to 3; WSize.G12 -> 4 to 3 }
-    // A typical cell is about 78 × 92 dp; never wider than the screen
-    var w = real?.first ?: (cw * 78f); var h = real?.second ?: (ch * 92f)
-    if (w > 300f) { h *= 300f / w; w = 300f }
-    val all = WidgetTiles.tiles(st.items, vals, hot, st).ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
-    val rowsUsed = (all.size + size.cols - 1) / size.cols
-    val g = com.polemarxos.phonevitals.core.WGeometry.of(size, w, h, st.header, rowsUsed, st.bars && all.any { it.pct != null })
-    val (tiles, icons, titleDp) = WidgetTiles.fitTitles(all, g.tileW, st.icons)
+    var w = real?.first ?: size.wDp; var h = real?.second ?: size.hDp
+    // Shown smaller if it doesn't fit the screen; the layout is worked out for the real size
+    val g = com.polemarxos.phonevitals.core.WLayout.choose(WidgetTiles.tiles(st.items, vals, hot, st), w, h, st)
+    val scale = if (w > 310f) 310f / w else 1f
+    w *= scale; h *= scale
     val d = androidx.compose.ui.platform.LocalDensity.current
-    val valueSp = with(d) { WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax).dp.toSp() }
-    val titleSp = with(d) { titleDp.dp.toSp() }
+    fun sz(dp: Float) = with(d) { (dp * scale).dp.toSp() }
     val text = Color(st.text); val dim = Color(st.dimText()); val accent = Color(st.accent)
-    val pad = if (size == WSize.S1) 4.dp else 6.dp
-    val tilePad = if (size.cols <= 2) 8.dp else 6.dp
+    val pad = com.polemarxos.phonevitals.core.WGeometry.pad(w).dp * scale
+    val tilePad = com.polemarxos.phonevitals.core.WGeometry.tilePad(g.cols).dp * scale
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Column(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(if (st.rounded) 22.dp else 6.dp)).background(Color(st.bgArgb())).padding(pad)) {
-        if (size.header && st.header) Row(Modifier.height(20.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(accent, CircleShape))
-            Text("PhoneVitals", Modifier.padding(start = 5.dp), color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(if (vals.charging && size.cols >= 3) "⚡ Charging" else "", Modifier.weight(1f).padding(start = 6.dp), color = accent, fontSize = 11.sp, maxLines = 1)
-            Text(timeText(System.currentTimeMillis()), color = dim, fontSize = 11.sp)
+        if (g.header) Row(Modifier.height((20 * scale).dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.polemarxos.phonevitals.R.drawable.ic_stat), null,
+                Modifier.size((14 * scale).dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
+            Text("PhoneVitals", Modifier.padding(start = 5.dp), color = text, fontSize = sz(12f), fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(if (!vals.charging) "" else if (g.wide) "⚡ Charging" else "⚡", Modifier.weight(1f).padding(start = 6.dp), color = accent, fontSize = sz(11f), maxLines = 1)
+            Text(timeText(System.currentTimeMillis()), color = dim, fontSize = sz(11f))
         }
-        tiles.chunked(size.cols).forEach { row ->
+        g.tiles.chunked(g.cols).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 row.forEach { t ->
-                    Column(Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
-                        .padding(start = tilePad, end = tilePad, top = 4.dp, bottom = 5.dp)) {
+                    Column(Modifier.weight(1f).fillMaxSize().padding(2.dp * scale).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
+                        .padding(start = tilePad, end = tilePad, top = 4.dp * scale, bottom = 5.dp * scale)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.title)), null,
-                                Modifier.padding(end = 4.dp).size(12.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
-                            Text(t.title, color = dim, fontSize = titleSp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                            if (g.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.title)), null,
+                                Modifier.padding(end = 3.dp * scale).size(12.dp * scale), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
+                            Text(t.title, color = dim, fontSize = sz(g.titleDp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
                         val c = when { st.warn && t.warn == 2 -> Color(WidgetTiles.HOT); st.warn && t.warn == 1 -> Color(WidgetTiles.WARM); else -> text }
+                        val vs = sz(g.valueDp)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                             Text(androidx.compose.ui.text.buildAnnotatedString {
                                 for ((part, small) in WidgetTiles.runs(t.value)) {
-                                    if (small) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = valueSp * WidgetTiles.UNIT_SCALE)); append(part); pop() } else append(part)
+                                    if (small) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = vs * WidgetTiles.UNIT_SCALE)); append(part); pop() } else append(part)
                                 }
-                            }, color = c, fontSize = valueSp, lineHeight = valueSp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                            }, color = c, fontSize = vs, lineHeight = vs, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
                         if (st.bars && t.pct != null) LinearProgressIndicator(progress = { t.pct / 100f }, Modifier.padding(top = 2.dp).fillMaxWidth().height(3.dp),
                             color = accent, trackColor = Color(0x33808A9A), drawStopIndicator = {})
@@ -230,6 +229,9 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                 }
             }
         }
+    }
+    val hidden = WidgetTiles.tiles(st.items, vals, hot, st).size - g.tiles.size
+    if (hidden > 0) Hint("$hidden more ${if (hidden == 1) "value doesn't" else "values don't"} fit at this size; make the widget bigger to see ${if (hidden == 1) "it" else "them"}.")
     }
 }
 
