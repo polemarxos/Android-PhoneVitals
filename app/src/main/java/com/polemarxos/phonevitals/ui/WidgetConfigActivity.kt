@@ -189,12 +189,13 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
     // A typical cell is about 78 × 92 dp; never wider than the screen
     var w = real?.first ?: (cw * 78f); var h = real?.second ?: (ch * 92f)
     if (w > 300f) { h *= 300f / w; w = 300f }
-    val tiles = WidgetTiles.tiles(st.items, vals, hot, st).ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
-    val rowsUsed = (tiles.size + size.cols - 1) / size.cols
-    val g = com.polemarxos.phonevitals.core.WGeometry.of(size, w, h, st.header, rowsUsed, st.bars && tiles.any { it.pct != null })
+    val all = WidgetTiles.tiles(st.items, vals, hot, st).ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
+    val rowsUsed = (all.size + size.cols - 1) / size.cols
+    val g = com.polemarxos.phonevitals.core.WGeometry.of(size, w, h, st.header, rowsUsed, st.bars && all.any { it.pct != null })
+    val (tiles, icons, titleDp) = WidgetTiles.fitTitles(all, g.tileW, st.icons)
     val d = androidx.compose.ui.platform.LocalDensity.current
     val valueSp = with(d) { WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax).dp.toSp() }
-    val titleSp = with(d) { WidgetTiles.titleSize(tiles, g.tileW, st.icons).dp.toSp() }
+    val titleSp = with(d) { titleDp.dp.toSp() }
     val text = Color(st.text); val dim = Color(st.dimText()); val accent = Color(st.accent)
     val pad = if (size == WSize.S1) 4.dp else 6.dp
     val tilePad = if (size.cols <= 2) 8.dp else 6.dp
@@ -211,7 +212,7 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                     Column(Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
                         .padding(start = tilePad, end = tilePad, top = 4.dp, bottom = 5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (st.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.title)), null,
+                            if (icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.title)), null,
                                 Modifier.padding(end = 4.dp).size(12.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
                             Text(t.title, color = dim, fontSize = titleSp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }

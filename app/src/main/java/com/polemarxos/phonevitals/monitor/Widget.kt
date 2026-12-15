@@ -155,13 +155,13 @@ class Widget : AppWidgetProvider() {
             v.setImageViewResource(R.id.w_bg, if (st.rounded) R.drawable.widget_shape_round else R.drawable.widget_shape_square)
             v.setInt(R.id.w_bg, "setColorFilter", st.bg or (0xFF shl 24))
             v.setInt(R.id.w_bg, "setImageAlpha", st.alpha.coerceIn(0, 100) * 255 / 100)
-            val tiles = WidgetTiles.tiles(st.items, vals, Prefs(ctx).hotC, st)
+            val all = WidgetTiles.tiles(st.items, vals, Prefs(ctx).hotC, st)
                 .ifEmpty { listOf(com.polemarxos.phonevitals.core.WTile("PhoneVitals", "--")) }.take(size.slots)
             // One size for all values and one for all titles, so that nothing is cut and the tiles match
-            val rowsUsed = (tiles.size + size.cols - 1) / size.cols
-            val g = com.polemarxos.phonevitals.core.WGeometry.of(size, wDp, hDp, st.header, rowsUsed, st.bars && tiles.any { it.pct != null })
+            val rowsUsed = (all.size + size.cols - 1) / size.cols
+            val g = com.polemarxos.phonevitals.core.WGeometry.of(size, wDp, hDp, st.header, rowsUsed, st.bars && all.any { it.pct != null })
+            val (tiles, icons, titleDp) = WidgetTiles.fitTitles(all, g.tileW, st.icons)
             val valueDp = WidgetTiles.valueSize(tiles, g.tileW, g.tileH, g.valueMax)
-            val titleDp = WidgetTiles.titleSize(tiles, g.tileW, st.icons)
             val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
             val accent = ColorStateList.valueOf(st.accent)
             for (i in 0 until size.slots) {
@@ -170,7 +170,7 @@ class Widget : AppWidgetProvider() {
                 v.setViewVisibility(TILE[i], View.VISIBLE)
                 v.setTextViewText(TITLE[i], t.title)
                 v.setTextViewTextSize(TITLE[i], dip, titleDp)
-                if (st.icons) {
+                if (icons) {
                     v.setViewVisibility(ICON[i], View.VISIBLE)
                     v.setImageViewResource(ICON[i], iconOf(t.title))
                     v.setInt(ICON[i], "setColorFilter", st.accent)

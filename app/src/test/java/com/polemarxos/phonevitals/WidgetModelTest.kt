@@ -41,6 +41,11 @@ class WidgetModelTest {
         val size = WidgetTiles.valueSize(tiles, 46f, 60f, 30f)
         assert(size * WidgetTiles.ems("24.6°") <= 46f) { "too big: $size" }
         assert(size > 15f) { "too small: $size" }
+        val long = listOf(com.polemarxos.phonevitals.core.WTile("RAM free · 12 GB", "3.9 GB"), com.polemarxos.phonevitals.core.WTile("CPU", "37°"))
+        val (fit, icons, ts) = WidgetTiles.fitTitles(long, 60f, true)
+        assertEquals(listOf("RAM free", "CPU"), fit.map { it.title })
+        assert(ts >= 9f && icons)
+        assertEquals("RAM free · 12 GB", WidgetTiles.fitTitles(long, 140f, true).first[0].title)
         assertEquals(11f, WidgetTiles.titleSize(listOf(com.polemarxos.phonevitals.core.WTile("Storage", "1")), 46f))
     }
 

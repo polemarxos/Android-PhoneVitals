@@ -245,6 +245,18 @@ object WidgetTiles {
         val w = tileW - if (icons) ICON_ROOM else 0f
         return minOf(11f, tiles.minOfOrNull { w / (ems(it.title) * 1.05f) } ?: 11f).coerceAtLeast(7.5f)
     }
+    /**
+     * Makes every title fit at a readable size (at least 9 dp): first drops the totals ("RAM · 12 GB" → "RAM"),
+     * then the icons. Returns the tiles, whether icons are shown and the title size.
+     */
+    fun fitTitles(tiles: List<WTile>, tileW: Float, icons: Boolean): Triple<List<WTile>, Boolean, Float> {
+        fun fits(t: List<WTile>, ic: Boolean) = titleSize(t, tileW, ic).let { it >= 9f }
+        if (fits(tiles, icons)) return Triple(tiles, icons, titleSize(tiles, tileW, icons))
+        val short = tiles.map { it.copy(title = it.title.substringBefore(" · ")) }
+        if (fits(short, icons)) return Triple(short, icons, titleSize(short, tileW, icons))
+        return Triple(short, false, titleSize(short, tileW, false))
+    }
+
     /** Room taken by a title's icon (12 dp + 4 dp gap). */
     const val ICON_ROOM = 16f
 
