@@ -1,5 +1,9 @@
 # Changes
 
+## 1.12.2
+- Widget: resizing on the home screen now changes the layout straight away. On Android 12+ the widget gives the launcher a ready-made layout for every size, so it no longer waits for the launcher to report the new size (some launchers, like HyperOS's, don't).
+- Widget set-up: the preview no longer cuts the big numbers on small sizes (its titles took more height than on the home screen).
+
 ## 1.12.1
 - Widget: on small widgets the big numbers (%, GB, °) now shrink to fit the tile's height too, so they're never cut or covered by the bar.
 
