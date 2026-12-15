@@ -90,6 +90,12 @@ jobs:
           printf '\n### Install\nDownload **PhoneVitals.apk** (Android 10 or newer). Once installed, the app finds and installs new versions by itself.\n' >> notes.md
           gh release create "$tag" --target "$GITHUB_SHA" --title "PhoneVitals $VERSION" \
             --notes-file notes.md --draft dist/PhoneVitals.apk dist/SHA256SUMS.txt dist/screenshot-*.png
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$tag\") | .id")
+          # A new draft can take a moment to show up in the list: try a few times.
+          id=""
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$tag\") | .id" | head -1)
+            [ -n "$id" ] && break; sleep 3
+          done
+          [ -n "$id" ] || { echo "The draft release didn't show up"; exit 1; }
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=true >/dev/null
           echo "Published $tag"
