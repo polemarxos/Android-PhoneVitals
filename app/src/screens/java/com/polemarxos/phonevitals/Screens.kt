@@ -260,6 +260,14 @@ class Screens {
         org.junit.Assert.assertEquals(listOf("ct", "gt", "ram", "bt"), order)
     }
 
+    /** The whole Monitor tab on a tall screen (battery ring, processor, history). */
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    @Test fun c12_monitor_tall() = shoot("build/layout/monitor_tall.png") { monitor(it) }
+
+    /** The whole Battery usage tab on a tall screen. */
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    @Test fun c13_apps_tall() = shoot("build/layout/apps_tall.png") { apps(it) }
+
     /** The widget set-up screen. */
     @Test fun c9_widget_setup() {
         val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 7_400_000_000L, 11_600_000_000L, 108_000_000_000L, 490_000_000_000L)

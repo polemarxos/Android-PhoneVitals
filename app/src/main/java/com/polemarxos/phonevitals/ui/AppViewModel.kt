@@ -181,6 +181,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         drainRate = Analysis.drainPerHour(s.filter { it.t >= t - 6 * 3_600_000L })
         this.now = now
         loggerRunning = true; storedCount = s.size.toLong()
+        perms = PermState(overlay = true) // screenshots: set-up done
     }
 
     /** Figures since the last charge (deep sleep, max temperatures), for Battery usage. */
