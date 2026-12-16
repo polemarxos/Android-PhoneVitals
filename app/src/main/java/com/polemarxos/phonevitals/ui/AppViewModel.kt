@@ -48,7 +48,14 @@ enum class LogView(val label: String) { Days("Days"), Charges("Charging"), Scree
 data class OtherPhone(val model: String, val android: String, val result: FullResult)
 
 enum class Range(val label: String, val ms: Long) {
-    H6("6 h", 6 * 3_600_000L), H24("24 h", 24 * 3_600_000L), D7("7 days", 7 * 86_400_000L), D30("30 days", 30 * 86_400_000L)
+    /** From when the phone was last taken off the charger ([ms] is only the fallback before there is one). */
+    LastCharge("Since last charge", 24 * 3_600_000L),
+    H6("6 h", 6 * 3_600_000L), H24("24 h", 24 * 3_600_000L), D7("7 days", 7 * 86_400_000L), D30("30 days", 30 * 86_400_000L);
+
+    companion object {
+        val MONITOR = listOf(H6, H24, D7, D30, LastCharge)
+        val USAGE = listOf(LastCharge, H24, D7, D30)
+    }
 }
 
 data class PermState(val usage: Boolean = true, val notifications: Boolean = true, val battery: Boolean = true, val overlay: Boolean = false)
@@ -176,14 +183,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loggerRunning = true; storedCount = s.size.toLong()
     }
 
+    /**
+     * When the phone last came off the charger (the last reading on it). While it is charging now, the end of the
+     * charge before this one. Null if the log has none.
+     */
+    private fun lastChargeEnd(to: Long): Long? {
+        val pend = LoggerService.pendingSnapshot()
+        fun last(plugged: Boolean, before: Long): Long? =
+            listOfNotNull(pend.filter { it.plugged == plugged && it.t < before }.maxOfOrNull { it.t }, db.lastPlugged(plugged, before)).maxOrNull()
+        var before = to + 1
+        if ((now ?: LoggerService.latest)?.plugged == true) before = last(false, before) ?: return null
+        return last(true, before)
+    }
+
+    /** Start of the shown range (for "Since last charge", when it came off the charger). */
+    var rangeFrom by mutableStateOf<Long?>(null); private set
+
     suspend fun reload() {
         if (previewOnly) return
         val to = System.currentTimeMillis()
-        val from = to - range.ms
+        val from = if (range == Range.LastCharge) withContext(Dispatchers.IO) { lastChargeEnd(to) } ?: (to - range.ms) else to - range.ms
+        rangeFrom = from
         val interval = prefs.intervalMin * 60_000L
         val (s, stats, rate, count) = withContext(Dispatchers.IO) {
             val s = load(from, to + 1)
-            val recent = if (range.ms >= 6 * 3_600_000L) s.filter { it.t >= to - 6 * 3_600_000L } else s
+            val recent = if (to - from >= 6 * 3_600_000L) s.filter { it.t >= to - 6 * 3_600_000L } else s
             Quad(s, Analysis.appStats(s, to, interval), Analysis.drainPerHour(recent), db.count())
         }
         samples = s; samplesFrom = from; samplesTo = to; appStats = stats; drainRate = rate; storedCount = count

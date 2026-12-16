@@ -132,6 +132,17 @@ fun fmt1(v: Float) = String.format(Locale.US, "%.1f", v)
 
 fun timeText(t: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(t))
 fun dateTimeText(t: Long): String = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(t))
+/** "today 06:12 (2 h 40 min ago)", "yesterday 22:40 (…)", "Mon 14 Dec 22:40 (…)". */
+fun sinceText(t: Long, now: Long = System.currentTimeMillis()): String {
+    val day = java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+    val whenText = when {
+        t >= day -> "today " + timeText(t)
+        t >= day - 86_400_000L -> "yesterday " + timeText(t)
+        else -> SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault()).format(Date(t))
+    }
+    return "$whenText (${durationText(now - t)} ago)"
+}
+
 fun dayText(t: Long): String = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(t))
 
 fun durationText(ms: Long): String {

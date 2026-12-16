@@ -73,6 +73,11 @@ class Db private constructor(val ctx: Context) : SQLiteOpenHelper(ctx, "vitals.d
         return out
     }
 
+    /** Time of the last stored reading before [before] that was (or wasn't) on the charger. */
+    fun lastPlugged(plugged: Boolean, before: Long): Long? = readableDatabase.rawQuery(
+        "SELECT MAX(t) FROM samples WHERE plugged = ? AND t < ?", arrayOf(if (plugged) "1" else "0", before.toString())
+    ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+
     fun firstSampleTime(): Long? = readableDatabase.rawQuery("SELECT MIN(t) FROM samples", null).use { c ->
         if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
     }

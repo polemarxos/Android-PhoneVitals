@@ -1,5 +1,8 @@
 # Changes
 
+## 1.14.0
+- Battery usage: new **Since last charge** range (from when the phone last came off the charger; while charging, since the charge before), shown with its start time. The 6 h range is gone from Battery usage (Monitor keeps it and gets *Since last charge* too).
+
 ## 1.13.0
 - Widget set-up: new **Columns** setting (Auto, 1, 2, 3, 4): choose how many tile columns the widget uses; Auto keeps the arrangement where your values read biggest.
 - Widget set-up: the size buttons are now called **Preview at size** and say clearly that they only change the preview. Android doesn't let apps resize a home-screen widget; long-press it and drag its edges, and it rearranges itself.

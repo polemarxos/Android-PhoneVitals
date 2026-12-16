@@ -38,7 +38,7 @@ fun MonitorScreen(vm: AppViewModel) {
         SetupCard(vm)
         NowCard(vm)
         LoggerCard(vm)
-        Choice(null, Range.entries, vm.range, { it.label }) { vm.selectRange(it) }
+        Choice(null, Range.MONITOR, vm.range, { it.label }) { vm.selectRange(it) }
         val s = vm.samples
         val to = vm.samplesTo
         // Until the log covers the whole range, zoom to the data there is (at least 30 minutes wide).

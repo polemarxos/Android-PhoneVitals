@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,7 +61,9 @@ fun AppsScreen(vm: AppViewModel) {
                         TextButton(onClick = { Permissions.openUsageAccess(ctx) }) { Text("Open Usage access") }
                     }
                 }
-                Choice(null, Range.entries, vm.range, { it.label }) { vm.selectRange(it) }
+                LaunchedEffect(Unit) { if (vm.range !in Range.USAGE) vm.selectRange(Range.H24) }
+                Choice(null, Range.USAGE, vm.range, { it.label }) { vm.selectRange(it) }
+                if (vm.range == Range.LastCharge) vm.rangeFrom?.let { Hint("Since " + sinceText(it)) }
                 Choice(null, AppSort.entries, sort, { it.label }) { sort = it }
                 if (totalMah >= 1) {
                     Section("While apps were on screen") {
