@@ -241,10 +241,9 @@ class Screens {
     @Test fun c11_widget_drag() {
         val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 7_400_000_000L, 11_600_000_000L, 108_000_000_000L, 490_000_000_000L)
         var saved: com.polemarxos.phonevitals.core.WStyle? = null
-        val W = com.polemarxos.phonevitals.core.WItem
         compose.setContent {
             MaterialTheme(colorScheme = AppColors) {
-                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(items = listOf(W.BatTemp, W.CpuTemp, W.GpuTemp, W.Ram), header = false), vals, 42, false, 234f to 270f, {}) { saved = it }
+                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(items = listOf(com.polemarxos.phonevitals.core.WItem.BatTemp, com.polemarxos.phonevitals.core.WItem.CpuTemp, com.polemarxos.phonevitals.core.WItem.GpuTemp, com.polemarxos.phonevitals.core.WItem.Ram), header = false), vals, 42, false, 234f to 270f, {}) { saved = it }
             }
         }
         val from = compose.onNodeWithTag("tile_bt").fetchSemanticsNode().boundsInRoot.center

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A tile: a faint grey that works on dark and light themes. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="14dp" />
-    <solid android:color="#17808A9A" />
+    <corners android:radius="16dp" />
+    <solid android:color="#20808A9A" />
 </shape>

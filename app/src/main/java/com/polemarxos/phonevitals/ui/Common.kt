@@ -1,7 +1,7 @@
 package com.polemarxos.phonevitals.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -52,25 +52,103 @@ val AppColors = darkColorScheme(
     secondaryContainer = Color(0xFF1C3150),
     onSecondaryContainer = Color(0xFFD5E6FF),
     tertiary = Orange,
-    background = Color(0xFF0B1020),
-    surface = Color(0xFF0B1020),
-    surfaceContainer = Color(0xFF141A2B),
-    surfaceContainerLow = Color(0xFF0F1526),
-    surfaceContainerHigh = Color(0xFF1B2236),
-    surfaceContainerHighest = Color(0xFF232B41),
+    background = Color(0xFF090D18),
+    surface = Color(0xFF090D18),
+    onSurface = Color(0xFFE8ECF4),
+    onSurfaceVariant = Color(0xFF8F9AB0),
+    surfaceContainerLowest = Color(0xFF070A13),
+    surfaceContainerLow = Color(0xFF0D1220),
+    surfaceContainer = Color(0xFF121827),
+    surfaceContainerHigh = Color(0xFF192032),
+    surfaceContainerHighest = Color(0xFF212A3F),
+    outline = Color(0xFF3A455E),
+    outlineVariant = Color(0xFF1F283B),
     error = Red,
 )
 
+/** A card: rounded, with a thin border and a title (an optional icon in the accent colour, and an action on the right). */
+/** A fitting icon for a card by its title, so every card has one without listing it everywhere. */
+fun sectionIcon(title: String): androidx.compose.ui.graphics.vector.ImageVector {
+    val t = title.lowercase()
+    val I = androidx.compose.material.icons.Icons.Filled
+    return when {
+        "overlay" in t -> androidx.compose.material.icons.Icons.Filled.Layers
+        "widget" in t -> androidx.compose.material.icons.Icons.Filled.Widgets
+        "what it shows" in t || "details" in t -> androidx.compose.material.icons.Icons.Filled.Tune
+        "theme" in t || "look" in t -> androidx.compose.material.icons.Icons.Filled.Palette
+        "position" in t -> androidx.compose.material.icons.Icons.Filled.OpenWith
+        "layout" in t -> androidx.compose.material.icons.Icons.Filled.GridView
+        "tap" == t -> androidx.compose.material.icons.Icons.Filled.TouchApp
+        "ram" in t || "storage" in t -> androidx.compose.material.icons.Icons.Filled.SdStorage
+        "throttl" in t -> androidx.compose.material.icons.Icons.Filled.LocalFireDepartment
+        "bench" in t || "result" in t || "running" in t -> androidx.compose.material.icons.Icons.Filled.Speed
+        "ranking" in t || "compare" in t -> androidx.compose.material.icons.Icons.Filled.Leaderboard
+        "capacity" in t || "health" in t || "battery" in t -> androidx.compose.material.icons.Icons.Filled.BatteryStd
+        "charge" in t -> androidx.compose.material.icons.Icons.Filled.BatteryChargingFull
+        "sensor" in t || "temperature" in t -> androidx.compose.material.icons.Icons.Filled.Thermostat
+        "cpu" in t || "processor" in t -> androidx.compose.material.icons.Icons.Filled.Memory
+        "screen" in t || "app" in t || "usage" in t -> androidx.compose.material.icons.Icons.Filled.PhoneAndroid
+        "night" in t || "overnight" in t -> androidx.compose.material.icons.Icons.Filled.Bedtime
+        "day" in t || "history" in t || "summary" in t || "period" in t || "since" in t -> androidx.compose.material.icons.Icons.Filled.Insights
+        "alert" in t -> androidx.compose.material.icons.Icons.Filled.NotificationsActive
+        "log" in t -> androidx.compose.material.icons.Icons.Filled.FiberManualRecord
+        "export" in t || "data" in t -> androidx.compose.material.icons.Icons.Filled.Folder
+        "phone settings" in t || "set up" in t -> androidx.compose.material.icons.Icons.Filled.Settings
+        "about" in t -> androidx.compose.material.icons.Icons.Filled.Info
+        else -> I.Circle
+    }
+}
+
 @Composable
-fun Section(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    ElevatedCard(modifier.fillMaxWidth(), colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun Section(title: String, modifier: Modifier = Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = sectionIcon(title),
+            action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    androidx.compose.material3.Surface(modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                if (icon != null) {
+                    Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary) }
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 action?.invoke()
             }
             content()
         }
+    }
+}
+
+/** A small tile with a label, a big value in its colour and an optional line under it. */
+@Composable
+fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, sub: String? = null) {
+    androidx.compose.material3.Surface(modifier, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) { androidx.compose.material3.Icon(icon, null, Modifier.size(15.dp), tint = color); Spacer(Modifier.width(6.dp)) }
+                FitText(label, MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+            }
+            FitText(value, MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold))
+            if (sub != null) FitText(sub, MaterialTheme.typography.labelSmall.copy(color = color))
+        }
+    }
+}
+
+/** A ring gauge (0–100) with text in the middle. */
+@Composable
+fun RingGauge(pct: Int, color: Color, modifier: Modifier = Modifier, stroke: androidx.compose.ui.unit.Dp = 10.dp, content: @Composable () -> Unit) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(modifier, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val w = stroke.toPx()
+            val st = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val inset = w / 2
+            val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+            val tl = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(track, 135f, 270f, false, tl, sz, style = st)
+            drawArc(color, 135f, 270f * pct.coerceIn(0, 100) / 100f, false, tl, sz, style = st)
+        }
+        content()
     }
 }
 
@@ -87,7 +165,7 @@ fun LabelRow(label: String, value: String, valueColor: Color = MaterialTheme.col
 @Composable
 fun <T> Choice(label: String?, options: List<T>, selected: T, text: (T) -> String = { it.toString() }, onSelect: (T) -> Unit) {
     Column {
-        if (label != null) Text(label, style = MaterialTheme.typography.bodyMedium)
+        if (label != null) Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(text(o)) }) }
         }
@@ -113,9 +191,9 @@ fun Hint(text: String) {
 
 @Composable
 fun BigValue(value: String, label: String, color: Color, modifier: Modifier = Modifier) {
-    Column(modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         FitText(value, MaterialTheme.typography.headlineSmall.copy(color = color, fontWeight = FontWeight.SemiBold))
-        FitText(label, MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+        FitText(label, MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
     }
 }
 

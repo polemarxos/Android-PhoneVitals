@@ -252,7 +252,7 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                         .graphicsLayer {
                             if (dragging) { translationX = dragOff.x; translationY = dragOff.y; scaleX = 1.06f; scaleY = 1.06f; shadowElevation = 12f }
                         }
-                        .padding(2.dp * scale).clip(RoundedCornerShape(14.dp)).background(if (dragging) Color(0x33808A9A) else Color(0x17808A9A))
+                        .padding(2.dp * scale).clip(RoundedCornerShape(16.dp)).background(if (dragging) Color(0x33808A9A) else Color(0x20808A9A))
                         .padding(start = tilePad, end = tilePad, top = 4.dp * scale, bottom = 5.dp * scale)) {
                         Row(Modifier.height(14.dp * scale), verticalAlignment = Alignment.CenterVertically) {
                             if (g.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.key)), null,

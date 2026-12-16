@@ -19,6 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,22 +71,28 @@ fun AppsScreen(vm: AppViewModel) {
                 val dropPerHour = remember(vm.samples) { Analysis.drainPerHour(vm.samples) }
                 val onScreenMs = list.sumOf { it.ms }
                 Section(if (vm.range == Range.LastCharge) "Since last charge" else "In this period") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BigValue(dropPerHour?.let { String.format(Locale.US, "%.1f%%", it) } ?: "–", "Drop per hour", Orange, Modifier.weight(1f))
-                        BigValue(durationText(onScreenMs), "Screen on", Violet, Modifier.weight(1f))
+                    val sc = vm.since.takeIf { vm.range == Range.LastCharge }
+                    val tiles = buildList<@Composable (Modifier) -> Unit> {
+                        add { m -> StatTile("Drop per hour", dropPerHour?.let { String.format(Locale.US, "%.1f%%", it) } ?: "–", Orange, m, Icons.AutoMirrored.Filled.TrendingDown) }
+                        add { m -> StatTile("Screen on", durationText(onScreenMs), Violet, m, Icons.Filled.PhoneAndroid) }
+                        if (sc != null) {
+                            add { m -> StatTile("Battery used", "−${sc.usedPct}%", Orange, m, Icons.Filled.BatteryStd) }
+                            add { m -> StatTile("Deep sleep", sc.deepSleepMs?.let { durationText(it) } ?: "–", Sky, m, Icons.Filled.Bedtime) }
+                            if (sc.maxBat != null || sc.maxCpu != null) {
+                                add { m -> StatTile("Max battery", sc.maxBat?.let { "${fmt1(it)}°" } ?: "–", tempColor(sc.maxBat ?: 0f, vm.prefs.hotC), m, Icons.Filled.Thermostat) }
+                                add { m -> StatTile("Max CPU", sc.maxCpu?.let { "${it.toInt()}°" } ?: "–", Red, m, Icons.Filled.Memory) }
+                            }
+                        }
+                        if (totalMah >= 1) {
+                            add { m -> StatTile("Used by apps", "${totalMah.toInt()} mAh", Green, m, Icons.Filled.Apps) }
+                            add { m -> StatTile("Of a full charge", pct(totalMah, vm.capacityMah) ?: "–", Sky, m, Icons.Filled.PieChart) }
+                        }
                     }
-                    val sc = vm.since
-                    if (vm.range == Range.LastCharge && sc != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BigValue(sc.deepSleepMs?.let { durationText(it) } ?: "–", "Deep sleep", Sky, Modifier.weight(1f))
-                        BigValue("−${sc.usedPct}%", "Battery used", Orange, Modifier.weight(1f))
-                    }
-                    if (vm.range == Range.LastCharge && sc != null && (sc.maxBat != null || sc.maxCpu != null)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BigValue(sc.maxBat?.let { "${fmt1(it)} °C" } ?: "–", "Max battery temp", Orange, Modifier.weight(1f))
-                        BigValue(sc.maxCpu?.let { "${it.toInt()} °C" } ?: "–", "Max CPU temp", Orange, Modifier.weight(1f))
-                    }
-                    if (totalMah >= 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BigValue("${totalMah.toInt()} mAh", "Used by apps on screen", Green, Modifier.weight(1f))
-                        BigValue(pct(totalMah, vm.capacityMah) ?: "–", "Of a full charge", Sky, Modifier.weight(1f))
+                    tiles.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { it(Modifier.weight(1f)) }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                     Hint(buildString {
                         append("Drop per hour: how fast the battery % fell while off the charger, screen on and off. ")
@@ -109,26 +118,28 @@ fun AppsScreen(vm: AppViewModel) {
 private fun pct(mah: Double, capacity: Int?): String? =
     if (capacity == null || capacity <= 0) null else String.format(Locale.US, "%.1f%%", mah * 100 / capacity)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppRow(a: Analysis.AppStat, maxMah: Double, capacity: Int?) {
     val ctx = LocalContext.current
     val icon = remember(a.app) { Apps.icon(ctx, a.app) }
     val name = remember(a.app) { Apps.label(ctx, a.app) }
-    Section(name) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(36.dp)) else Spacer(Modifier.size(36.dp))
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(40.dp)) else Spacer(Modifier.size(40.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(if (a.drainMah >= 1) "${a.drainMah.toInt()} mAh" else "–", color = Green, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                    pct(a.drainMah, capacity)?.takeIf { a.drainMah >= 1 }?.let { Text("$it of a charge", color = Green, style = MaterialTheme.typography.bodyMedium) }
-                    a.avgDrainMa?.let { ma ->
-                        if (capacity != null && capacity > 0) Text(String.format(Locale.US, "−%.1f%%/h", ma * 100.0 / capacity), color = Orange, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                        Text("−$ma mA", color = Sky, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(if (a.drainMah >= 1) "${a.drainMah.toInt()} mAh" else "–", style = MaterialTheme.typography.titleSmall, color = Green, fontWeight = FontWeight.SemiBold)
                 }
                 MiniBar((a.drainMah / maxMah).toFloat(), Green)
-                Hint(durationText(a.ms) + " on screen" + if (a.avgDrainMa == null) " (all of it on the charger)" else "")
+                val parts = buildList {
+                    add(durationText(a.ms) + " on screen" + if (a.avgDrainMa == null) " (on the charger)" else "")
+                    a.avgDrainMa?.let { ma -> if (capacity != null && capacity > 0) add(String.format(Locale.US, "−%.1f%%/h", ma * 100.0 / capacity)); add("−$ma mA") }
+                    pct(a.drainMah, capacity)?.takeIf { a.drainMah >= 1 }?.let { add("$it of a charge") }
+                }
+                Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
