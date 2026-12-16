@@ -1,5 +1,9 @@
 # Changes
 
+## 1.17.0
+- Widget set-up: the preview now stays at the top while you scroll the settings, so every change shows straight away.
+- Widget set-up: **hold a tile in the preview and drag it** onto another to move it there; the order numbers in *What it shows* follow.
+
 ## 1.16.0
 - Widget: new tap action **Opens the matching screen** (now the default): tap a tile to open its screen: battery, charge, screen-on and sleep tiles → Battery usage; temperatures, power and current → Monitor; RAM, storage, network and uptime → System; health → Battery wear.
 - **Since last charge** is now the default range everywhere (Monitor and Battery usage).

@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersion = "1.16.0"
-val appVersionCode = 10028
+val appVersion = "1.17.0"
+val appVersionCode = 10029
 
 android {
     namespace = "com.polemarxos.phonevitals"
