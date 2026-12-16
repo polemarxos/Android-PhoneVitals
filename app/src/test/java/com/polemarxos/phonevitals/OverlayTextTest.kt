@@ -21,6 +21,11 @@ class OverlayTextTest {
         assertEquals("CPU 10%\nCPU 26°C\nRAM 54%\n17:54", OverlayText.build(setOf(OvItem.CpuLoad, OvItem.CpuTemp, OvItem.Ram, OvItem.Clock), v, OverlayText.LAYOUT_EACH))
     }
 
+    @Test fun sinceLastCharge() {
+        val x = v.copy(screenOnMin = 206, drainPerHour = 4.25f)
+        assertEquals("Screen on 3 h 26 m\nDrop 4.3%/h", OverlayText.build(setOf(OvItem.ScreenOn, OvItem.Drain), x))
+    }
+
     @Test fun missingValuesAndEmpty() {
         assertEquals("GPU 25°C", OverlayText.build(setOf(OvItem.GpuTemp, OvItem.Thermal), v))
         assertEquals("PhoneVitals", OverlayText.build(emptySet(), v))

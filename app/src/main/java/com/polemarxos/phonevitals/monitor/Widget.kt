@@ -38,6 +38,8 @@ class Widget : AppWidgetProvider() {
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) {
+        com.polemarxos.phonevitals.data.DebugLog.init(context)
+        com.polemarxos.phonevitals.data.DebugLog.i("Widget", "widget $id resized to ${newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)} × ${newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)} dp")
         update(context, current(context), manager, intArrayOf(id))
     }
 
@@ -69,6 +71,8 @@ class Widget : AppWidgetProvider() {
         fun iconOf(title: String): Int = when {
             title.startsWith("Battery") -> R.drawable.wi_temp
             title.startsWith("Full in") || title.startsWith("Time") -> R.drawable.wi_clock
+            title.startsWith("Screen") -> R.drawable.wi_screen
+            title.startsWith("Drop") -> R.drawable.wi_drop
             title.startsWith("Charge") -> R.drawable.wi_battery
             title.startsWith("Power") -> R.drawable.wi_power
             title.startsWith("Current") -> R.drawable.wi_current
@@ -130,7 +134,9 @@ class Widget : AppWidgetProvider() {
                 val f = StatFs(Environment.getDataDirectory().path)
                 if (f.totalBytes > 0) (f.totalBytes - f.availableBytes) to f.totalBytes else null
             } catch (_: Exception) { null } else null
+            val since = if (WItem.ScreenOn in need || WItem.Drain in need) ChargeStats.get(ctx) else null
             return WValues(
+                screenOnMin = since?.let { (it.screenOnMs / 60_000L).toInt() }, drainPerHour = since?.perHour,
                 minutesLeft = if (WItem.TimeLeft in need) minutesLeft(ctx, s) else null,
                 batTemp = s?.tempC, batPct = s?.level, charging = s?.plugged == true, currentMa = s?.currentMa, watts = s?.watts,
                 voltageMv = s?.voltageMv, cpuTemp = s?.cpuTempC, gpuTemp = s?.gpuTempC, camTemp = cam, ramUsed = ram?.first, ramTotal = ram?.second, stUsed = st?.first, stTotal = st?.second,
@@ -255,7 +261,8 @@ class Widget : AppWidgetProvider() {
             val wp = WidgetPrefs(ctx)
             val styles = ids.associateWith { wp.get(it) }
             val vals = values(ctx, s, styles.values.flatMap { it.items }.toSet())
-            for (id in ids) try { manager.updateAppWidget(id, views(ctx, styles.getValue(id), vals, s?.t, manager, id)) } catch (_: Exception) {}
+            com.polemarxos.phonevitals.data.DebugLog.init(ctx)
+            for (id in ids) try { manager.updateAppWidget(id, views(ctx, styles.getValue(id), vals, s?.t, manager, id)) } catch (e: Exception) { com.polemarxos.phonevitals.data.DebugLog.e("Widget", "update of widget $id failed", e) }
         }
 
         /** Redraws every widget at once (after its style changed). */

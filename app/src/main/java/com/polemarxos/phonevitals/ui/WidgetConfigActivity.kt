@@ -90,6 +90,7 @@ class WidgetConfigActivity : ComponentActivity() {
                     wp.setDefault(style)
                     if (id != AppWidgetManager.INVALID_APPWIDGET_ID) wp.set(id, style)
                     else AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this, Widget::class.java)).forEach { wp.set(it, style) }
+                    com.polemarxos.phonevitals.data.DebugLog.init(this); com.polemarxos.phonevitals.data.DebugLog.i("Widget", "style saved for ${if (id == AppWidgetManager.INVALID_APPWIDGET_ID) "all widgets" else "widget $id"}: ${style.toJson()}")
                     Widget.refresh(this)
                     setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
                     finish()
@@ -147,13 +148,9 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
                 Choice("Corners", listOf(true, false), st.rounded, { if (it) "Rounded" else "Square" }) { st = st.copy(rounded = it) }
             }
             Section("What it shows") {
-                Hint("Tap to add or remove. They appear in the order you pick them; smaller sizes show the first ones.")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WItem.entries.forEach { it ->
-                        val n = st.items.indexOf(it)
-                        FilterChip(selected = n >= 0, onClick = { st = st.copy(items = if (n >= 0) st.items - it else st.items + it) },
-                            label = { Text(if (n >= 0) "${n + 1}. ${it.label}" else it.label) })
-                    }
+                Hint("Tap to add or remove. The number is the order they appear in on the widget; if a widget is too small for all of them, the first ones are shown.")
+                GroupedPicker(WItem.entries, { it.group }, { it.label }, { it in st.items }, { st.items.indexOf(it).takeIf { n -> n >= 0 }?.plus(1) }) { it ->
+                    st = st.copy(items = if (it in st.items) st.items - it else st.items + it)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { st = st.copy(items = WItem.DEFAULT) }) { Text("Default") }

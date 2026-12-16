@@ -65,17 +65,26 @@ fun AppsScreen(vm: AppViewModel) {
                 Choice(null, Range.USAGE, vm.range, { it.label }) { vm.selectRange(it) }
                 if (vm.range == Range.LastCharge) vm.rangeFrom?.let { Hint("Since " + sinceText(it)) }
                 Choice(null, AppSort.entries, sort, { it.label }) { sort = it }
-                if (totalMah >= 1) {
-                    Section("While apps were on screen") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BigValue("${totalMah.toInt()} mAh", "Battery used", Green, Modifier.weight(1f))
-                            BigValue(pct(totalMah, vm.capacityMah) ?: "–", "Of the battery", Sky, Modifier.weight(1f))
-                            BigValue(durationText(list.sumOf { it.ms }), "On screen", Violet, Modifier.weight(1f))
-                        }
+                val dropPerHour = remember(vm.samples) { Analysis.drainPerHour(vm.samples) }
+                val onScreenMs = list.sumOf { it.ms }
+                Section(if (vm.range == Range.LastCharge) "Since last charge" else "In this period") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigValue(dropPerHour?.let { String.format(Locale.US, "%.1f%%", it) } ?: "–", "Drop per hour", Orange, Modifier.weight(1f))
+                        BigValue(durationText(onScreenMs), "Screen on", Violet, Modifier.weight(1f))
                     }
+                    if (totalMah >= 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigValue("${totalMah.toInt()} mAh", "Used by apps on screen", Green, Modifier.weight(1f))
+                        BigValue(pct(totalMah, vm.capacityMah) ?: "–", "Of a full charge", Sky, Modifier.weight(1f))
+                    }
+                    Hint(buildString {
+                        append("Drop per hour: how fast the battery % fell while off the charger, screen on and off. ")
+                        if (onScreenMs > 0 && totalMah >= 1 && vm.capacityMah != null)
+                            append("With the screen on it fell about ${String.format(Locale.US, "%.1f", totalMah * 100 / vm.capacityMah!! / (onScreenMs / 3_600_000.0))}% per hour. ")
+                        append(vm.capacityMah?.let { "Of a full charge: the mAh as a share of your battery's capacity ($it mAh)." }
+                            ?: "Of a full charge needs the battery's capacity: it is measured after a charge, or type it in Settings → Battery.")
+                    })
                 }
-                Hint("Battery used = the phone's measured current while each app was on screen and the phone was off the charger. " +
-                    "It includes the screen itself and anything running in the background at the time, so it's the cost of using that app, not of the app alone.")
+                Hint("Each app: battery used while it was on screen and the phone was off the charger, measured from the phone's whole current, so it includes the screen and anything running in the background at the time. %/h is how fast the battery fell while using it.")
             }
         }
         if (list.isEmpty()) item {
@@ -103,8 +112,11 @@ private fun AppRow(a: Analysis.AppStat, maxMah: Double, capacity: Int?) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(if (a.drainMah >= 1) "${a.drainMah.toInt()} mAh" else "–", color = Green, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                    pct(a.drainMah, capacity)?.takeIf { a.drainMah >= 1 }?.let { Text("$it of battery", color = Green, style = MaterialTheme.typography.bodyMedium) }
-                    a.avgDrainMa?.let { Text("−$it mA", color = Sky, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+                    pct(a.drainMah, capacity)?.takeIf { a.drainMah >= 1 }?.let { Text("$it of a charge", color = Green, style = MaterialTheme.typography.bodyMedium) }
+                    a.avgDrainMa?.let { ma ->
+                        if (capacity != null && capacity > 0) Text(String.format(Locale.US, "−%.1f%%/h", ma * 100.0 / capacity), color = Orange, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Text("−$ma mA", color = Sky, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    }
                 }
                 MiniBar((a.drainMah / maxMah).toFloat(), Green)
                 Hint(durationText(a.ms) + " on screen" + if (a.avgDrainMa == null) " (all of it on the charger)" else "")

@@ -50,11 +50,10 @@ fun OverlayScreen(vm: AppViewModel) {
             if (p.overlay) Hint(if (p.ovHideInApp) "The overlay is hidden while PhoneVitals is open; the preview shows your changes. Leave the app to see it." else "Changes apply to the overlay at once.")
         }
         Section("What it shows") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OvItem.entries.forEach { it ->
-                    FilterChip(selected = it in items, onClick = { vm.updateOverlay { ovItems = if (it in items) items - it else items + it } }, label = { Text(it.label) })
-                }
+            GroupedPicker(OvItem.entries, { it.group }, { it.label }, { it in items }) { it ->
+                vm.updateOverlay { ovItems = if (it in items) items - it else items + it }
             }
+            Hint("Since last charge: screen-on time and how fast the battery % fell since the phone came off the charger.")
             Choice("Layout", listOf(OverlayText.LAYOUT_LINES, OverlayText.LAYOUT_ONE_LINE, OverlayText.LAYOUT_EACH), p.ovLayout,
                 { when (it) { OverlayText.LAYOUT_ONE_LINE -> "One line"; OverlayText.LAYOUT_EACH -> "Each value on its own line"; else -> "A line per part" } }) { v -> vm.updateOverlay { ovLayout = v } }
             Choice("Labels", listOf(false, true), p.ovShortLabels, { if (it) "Short (Bat, Cam)" else "Full (Battery, Camera)" }) { v -> vm.updateOverlay { ovShortLabels = v } }

@@ -3,18 +3,20 @@ package com.polemarxos.phonevitals.core
 import java.util.Locale
 
 /** Values a home-screen widget tile can show. */
-enum class WItem(val key: String, val label: String, val title: String) {
-    BatTemp("bt", "Battery temp", "Battery"),
-    BatPct("bp", "Battery %", "Charge"),
-    Power("w", "Power", "Power"),
-    Current("ma", "Current", "Current"),
-    CpuTemp("ct", "CPU temp", "CPU"),
-    GpuTemp("gt", "GPU temp", "GPU"),
-    CamTemp("cam", "Camera temp", "Camera"),
-    Ram("ram", "RAM used", "RAM"),
-    Storage("st", "Storage used", "Storage"),
-    Voltage("v", "Voltage", "Voltage"),
-    TimeLeft("tl", "Time left", "Time left");
+enum class WItem(val key: String, val label: String, val title: String, val group: String) {
+    BatTemp("bt", "Temperature", "Battery", ItemGroups.BATTERY),
+    BatPct("bp", "Charge %", "Charge", ItemGroups.BATTERY),
+    Power("w", "Power", "Power", ItemGroups.BATTERY),
+    Current("ma", "Current", "Current", ItemGroups.BATTERY),
+    Voltage("v", "Voltage", "Voltage", ItemGroups.BATTERY),
+    TimeLeft("tl", "Time left", "Time left", ItemGroups.BATTERY),
+    ScreenOn("so", "Screen on", "Screen on", ItemGroups.SINCE),
+    Drain("dr", "Drop per hour", "Drop", ItemGroups.SINCE),
+    CpuTemp("ct", "CPU temp", "CPU", ItemGroups.CHIPS),
+    GpuTemp("gt", "GPU temp", "GPU", ItemGroups.CHIPS),
+    CamTemp("cam", "Camera temp", "Camera", ItemGroups.CHIPS),
+    Ram("ram", "RAM", "RAM", ItemGroups.MEMORY),
+    Storage("st", "Storage", "Storage", ItemGroups.MEMORY);
 
     companion object {
         val DEFAULT = listOf(BatTemp, BatPct, CpuTemp, GpuTemp, Power, Current, Ram, Storage)
@@ -121,6 +123,8 @@ data class WValues(
     val ramUsed: Long? = null, val ramTotal: Long? = null, val stUsed: Long? = null, val stTotal: Long? = null,
     /** Minutes until empty (at the recent drain) or, while charging, until full. */
     val minutesLeft: Int? = null,
+    /** Since the phone came off the charger: screen-on minutes and battery % lost per hour. */
+    val screenOnMin: Int? = null, val drainPerHour: Float? = null,
 ) {
     val ramPct: Int? get() = pct(ramUsed, ramTotal)
     val storagePct: Int? get() = pct(stUsed, stTotal)
@@ -199,6 +203,8 @@ object WidgetTiles {
             WItem.Ram -> mem(item.title, v.ramUsed, v.ramTotal, v.ramPct, st, binary = true)
             WItem.Storage -> mem(item.title, v.stUsed, v.stTotal, v.storagePct, st, binary = false)
             WItem.TimeLeft -> v.minutesLeft?.let { WTile(if (v.charging) "Full in" else item.title, duration(it)) }
+            WItem.ScreenOn -> v.screenOnMin?.let { WTile(item.title, duration(it)) }
+            WItem.Drain -> v.drainPerHour?.let { WTile(item.title, String.format(Locale.US, "%.1f%%/h", it)) }
         }
     }
 

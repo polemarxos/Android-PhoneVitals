@@ -33,6 +33,8 @@ class WidgetModelTest {
         assertEquals(listOf("24.6°" to false), WidgetTiles.runs("24.6°"))
         assertEquals(listOf("5" to false, " h " to true, "20" to false, " m" to true), WidgetTiles.runs("5 h 20 m"))
         assertEquals(listOf("40 m", "5 h 20 m", "3 h", "2 d 4 h"), listOf(40, 320, 180, 3120).map { WidgetTiles.duration(it) })
+        val since = WidgetTiles.tiles(listOf(WItem.ScreenOn, WItem.Drain), WValues(screenOnMin = 206, drainPerHour = 4.25f), 42)
+        assertEquals(listOf("Screen on" to "3 h 26 m", "Drop" to "4.3%/h"), since.map { it.title to it.value })
         val tl = WidgetTiles.tiles(listOf(WItem.TimeLeft), WValues(minutesLeft = 95, charging = true), 42)
         assertEquals("Full in" to "1 h 35 m", tl[0].title to tl[0].value)
         // One size for all values: the longest decides, and it fits the tile

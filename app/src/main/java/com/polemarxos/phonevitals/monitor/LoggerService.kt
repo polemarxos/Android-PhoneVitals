@@ -89,12 +89,15 @@ class LoggerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        com.polemarxos.phonevitals.data.DebugLog.init(this)
         Notifications.createChannels(this)
         try {
             ServiceCompat.startForeground(this, Notifications.loggerId(Prefs(this).notifMode), notification(null), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
             Notifications.cancelOtherLogger(this, Prefs(this).notifMode)
-        } catch (_: Exception) {
+            com.polemarxos.phonevitals.data.DebugLog.i("Logger", "started (every ${Prefs(this).intervalMin} min, notification mode ${Prefs(this).notifMode})")
+        } catch (e: Exception) {
             // Android refused (started from the background without an exemption): try again when the app is opened.
+            com.polemarxos.phonevitals.data.DebugLog.w("Logger", "Android didn't let it start", e)
             stopSelf(); return
         }
         running = true
@@ -115,7 +118,8 @@ class LoggerService : Service() {
                 try {
                     ServiceCompat.startForeground(this, Notifications.loggerId(Prefs(this).notifMode), notification(latest), if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
                     Notifications.cancelOtherLogger(this, Prefs(this).notifMode)
-                } catch (_: Exception) {}
+                    com.polemarxos.phonevitals.data.DebugLog.i("Logger", "notification posted again (mode ${Prefs(this).notifMode}, hidden channel off: ${Notifications.hiddenTurnedOff(this)})")
+                } catch (e: Exception) { com.polemarxos.phonevitals.data.DebugLog.w("Logger", "notification update failed", e) }
                 job?.cancel(); job = null; stopFast(); if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == true) startFast() }
             ACTION_WAKE -> {
                 // Woken by the alarm in deep sleep: keep the CPU awake until this sample is taken.
@@ -192,6 +196,7 @@ class LoggerService : Service() {
     }
 
     override fun onDestroy() {
+        com.polemarxos.phonevitals.data.DebugLog.i("Logger", "stopped (logging setting: ${Prefs(this).logging})")
         running = false
         cancelWake()
         stopFast()

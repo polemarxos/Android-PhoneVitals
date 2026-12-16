@@ -42,6 +42,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        com.polemarxos.phonevitals.data.DebugLog.init(this)
         Notifications.createChannels(this)
         val stop = PendingIntent.getService(this, 3, Intent(this, OverlayService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, Notifications.OVERLAY_CHANNEL)
@@ -51,7 +52,8 @@ class OverlayService : Service() {
         prefs = Prefs(this)
         try {
             ServiceCompat.startForeground(this, Notifications.OVERLAY_ID, n, if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            com.polemarxos.phonevitals.data.DebugLog.w("Overlay", "Android didn't let it start", e)
             stopSelf(); return
         }
         running = true
@@ -81,7 +83,11 @@ class OverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!running || !Permissions.canOverlay(this)) { stopSelf(); return START_NOT_STICKY }
+        if (!running || !Permissions.canOverlay(this)) {
+            if (running) com.polemarxos.phonevitals.data.DebugLog.w("Overlay", "no permission to draw over other apps")
+            stopSelf(); return START_NOT_STICKY
+        }
+        com.polemarxos.phonevitals.data.DebugLog.i("Overlay", "start command ${intent?.action ?: ""}")
         if (view == null) show()
         return START_STICKY
     }
@@ -134,7 +140,7 @@ class OverlayService : Service() {
                 else -> false
             }
         }
-        try { wm.addView(tv, lp); view = tv } catch (_: Exception) { stopSelf(); return }
+        try { wm.addView(tv, lp); view = tv; com.polemarxos.phonevitals.data.DebugLog.i("Overlay", "shown") } catch (e: Exception) { com.polemarxos.phonevitals.data.DebugLog.e("Overlay", "couldn't show it", e); stopSelf(); return }
         instance = this
         applyHidden() // also starts the readings when it is visible
     }
@@ -204,7 +210,11 @@ class OverlayService : Service() {
                     ramPct = if (OvItem.Ram in items) ramPct() else null,
                     thermal = if (s.thermal > 0) Battery.thermalName(s.thermal) else null,
                     time = timeFmt.format(java.util.Date()),
-                )
+                ).let { v ->
+                    if (OvItem.ScreenOn in items || OvItem.Drain in items) ChargeStats.get(this@OverlayService)?.let {
+                        v.copy(screenOnMin = (it.screenOnMs / 60_000L).toInt(), drainPerHour = it.perHour)
+                    } ?: v else v
+                }
                 v.text = OverlayText.build(items, vals, prefs.ovLayout, prefs.ovShortLabels)
                 v.setTextColor(when {
                     !prefs.ovWarn -> prefs.ovTextColor
@@ -224,6 +234,7 @@ class OverlayService : Service() {
     } catch (_: Exception) { null }
 
     override fun onDestroy() {
+        com.polemarxos.phonevitals.data.DebugLog.i("Overlay", "stopped")
         running = false
         if (instance === this) instance = null
         handler.removeCallbacks(tick)

@@ -3,18 +3,20 @@ package com.polemarxos.phonevitals.core
 import java.util.Locale
 
 /** Values the live overlay can show. */
-enum class OvItem(val key: String, val label: String) {
-    BatTemp("bt", "Battery temp"),
-    BatPct("bp", "Battery %"),
-    Current("ma", "Current (mA)"),
-    Power("w", "Power (W)"),
-    CpuLoad("cl", "CPU load"),
-    CpuTemp("ct", "CPU temp"),
-    GpuTemp("gt", "GPU temp"),
-    CamTemp("cam", "Camera temp"),
-    Ram("ram", "RAM used"),
-    Thermal("th", "Heat status"),
-    Clock("clk", "Time");
+enum class OvItem(val key: String, val label: String, val group: String) {
+    BatTemp("bt", "Temperature", ItemGroups.BATTERY),
+    BatPct("bp", "Charge %", ItemGroups.BATTERY),
+    Current("ma", "Current (mA)", ItemGroups.BATTERY),
+    Power("w", "Power (W)", ItemGroups.BATTERY),
+    ScreenOn("so", "Screen on", ItemGroups.SINCE),
+    Drain("dr", "Drop per hour", ItemGroups.SINCE),
+    CpuLoad("cl", "CPU load", ItemGroups.CHIPS),
+    CpuTemp("ct", "CPU temp", ItemGroups.CHIPS),
+    GpuTemp("gt", "GPU temp", ItemGroups.CHIPS),
+    CamTemp("cam", "Camera temp", ItemGroups.CHIPS),
+    Ram("ram", "RAM used", ItemGroups.MEMORY),
+    Thermal("th", "Heat status", ItemGroups.OTHER),
+    Clock("clk", "Time", ItemGroups.OTHER);
 
     companion object {
         val DEFAULT: Set<OvItem> = setOf(BatTemp, Current, Power, CpuLoad, CpuTemp, GpuTemp, CamTemp)
@@ -24,10 +26,22 @@ enum class OvItem(val key: String, val label: String) {
     }
 }
 
+/** The categories values are listed under in the overlay and widget settings. */
+object ItemGroups {
+    const val BATTERY = "Battery"
+    const val SINCE = "Since last charge"
+    const val CHIPS = "Processor and camera"
+    const val MEMORY = "Memory and storage"
+    const val OTHER = "Other"
+    val ORDER = listOf(BATTERY, SINCE, CHIPS, MEMORY, OTHER)
+}
+
 data class OvValues(
     val batTemp: Float? = null, val batPct: Int? = null, val currentMa: Int? = null, val watts: Float? = null,
     val cpuLoad: Int? = null, val cpuTemp: Float? = null, val gpuTemp: Float? = null, val camTemp: Float? = null,
     val ramPct: Int? = null, val thermal: String? = null, val time: String? = null,
+    /** Since the phone came off the charger. */
+    val screenOnMin: Int? = null, val drainPerHour: Float? = null,
 )
 
 object OverlayText {
@@ -56,6 +70,8 @@ object OverlayText {
         if (OvItem.CpuTemp in items) v.cpuTemp?.let { c += f0(it) }
         if (c.isNotEmpty()) parts += "CPU" to c
         if (OvItem.GpuTemp in items) v.gpuTemp?.let { parts += "GPU" to listOf(f0(it)) }
+        if (OvItem.ScreenOn in items) v.screenOnMin?.let { parts += (if (short) "Scr" else "Screen on") to listOf(WidgetTiles.duration(it)) }
+        if (OvItem.Drain in items) v.drainPerHour?.let { parts += (if (short) "Drop" else "Drop") to listOf(String.format(Locale.US, "%.1f%%/h", it)) }
         if (OvItem.CamTemp in items) v.camTemp?.let { parts += (if (short) "Cam" else "Camera") to listOf(f0(it)) }
         if (OvItem.Ram in items) v.ramPct?.let { parts += "RAM" to listOf("$it%") }
         if (OvItem.Thermal in items) v.thermal?.let { parts += "" to listOf(it) }

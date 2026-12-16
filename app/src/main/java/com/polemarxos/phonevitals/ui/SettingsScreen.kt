@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,6 +48,44 @@ fun DiagnosticsScreen(vm: AppViewModel) {
         if (vm.diagnostics.isEmpty()) Hint("Reading…")
         vm.diagnostics.forEach { sec -> Section(sec.title) { sec.rows.forEach { (k, v) -> LabelRow(k, v) } } }
     }
+}
+
+/** Settings → About → Debug log: what the app did and what went wrong, newest first; share or clear it. */
+@Composable
+fun DebugLogScreen(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    var confirm by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDebugLog() }
+    val lines = remember(vm.debugLog) { vm.debugLog.lines().filter { it.isNotBlank() }.reversed() }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Hint("What PhoneVitals did and what went wrong: background log and overlay starting or stopping, notification and widget changes, uploads, errors and crashes. Newest first. It stays on the phone unless you share it.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.loadDebugLog() }) { Text("Refresh") }
+                    OutlinedButton(onClick = {
+                        val text = com.polemarxos.phonevitals.data.DebugLog.header(Updater.currentVersion) + vm.debugLog
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "PhoneVitals debug log").putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        ctx.startActivity(android.content.Intent.createChooser(send, "Share debug log"))
+                    }, enabled = lines.isNotEmpty()) { Text("Share") }
+                    TextButton(onClick = { confirm = true }, enabled = lines.isNotEmpty()) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+                }
+                if (lines.isEmpty()) Hint("Empty.")
+            }
+        }
+        items(lines.take(2000).size) { idx -> val line = lines[idx]
+            val c = when { " E " in line.take(32) || " CRASH " in line.take(40) -> MaterialTheme.colorScheme.error; " W " in line.take(32) -> Color(0xFFF59E0B); else -> MaterialTheme.colorScheme.onSurface }
+            Text(line, color = c, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Clear the debug log?") },
+        confirmButton = { TextButton(onClick = { confirm = false; vm.clearDebugLog() }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -150,6 +189,7 @@ fun SettingsScreen(vm: AppViewModel) {
             }
             SwitchRow("Check for updates at start", null, p.checkUpdates) { v -> vm.update { checkUpdates = v } }
             TextButton(onClick = { vm.checkForUpdate(manual = true) }) { Text("Check for updates now") }
+            TextButton(onClick = { vm.showDebugLog = true }) { Text("Debug log") }
             TextButton(onClick = { uri.openUri("https://github.com/${Updater.REPO}") }) { Text("github.com/${Updater.REPO}") }
         }
     }

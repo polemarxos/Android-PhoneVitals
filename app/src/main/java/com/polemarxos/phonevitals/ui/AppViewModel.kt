@@ -183,26 +183,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loggerRunning = true; storedCount = s.size.toLong()
     }
 
-    /**
-     * When the phone last came off the charger (the last reading on it). While it is charging now, the end of the
-     * charge before this one. Null if the log has none.
-     */
-    private fun lastChargeEnd(to: Long): Long? {
-        val pend = LoggerService.pendingSnapshot()
-        fun last(plugged: Boolean, before: Long): Long? =
-            listOfNotNull(pend.filter { it.plugged == plugged && it.t < before }.maxOfOrNull { it.t }, db.lastPlugged(plugged, before)).maxOrNull()
-        var before = to + 1
-        if ((now ?: LoggerService.latest)?.plugged == true) before = last(false, before) ?: return null
-        return last(true, before)
-    }
-
     /** Start of the shown range (for "Since last charge", when it came off the charger). */
     var rangeFrom by mutableStateOf<Long?>(null); private set
 
     suspend fun reload() {
         if (previewOnly) return
         val to = System.currentTimeMillis()
-        val from = if (range == Range.LastCharge) withContext(Dispatchers.IO) { lastChargeEnd(to) } ?: (to - range.ms) else to - range.ms
+        val from = if (range == Range.LastCharge) withContext(Dispatchers.IO) { com.polemarxos.phonevitals.monitor.ChargeStats.lastChargeEnd(ctx, to, (now ?: LoggerService.latest)?.plugged == true) } ?: (to - range.ms) else to - range.ms
         rangeFrom = from
         val interval = prefs.intervalMin * 60_000L
         val (s, stats, rate, count) = withContext(Dispatchers.IO) {
@@ -217,8 +204,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         drainOn = on; drainOff = off
         if (capacityMah == null) capacityMah = withContext(Dispatchers.IO) {
+            // From the last 7 days whatever range is shown (a short range often has too little charging to measure it);
+            // the last good measurement is kept, so it's there right after the app opens too.
             val design = prefs.designMah.takeIf { it > 0 } ?: SystemInfo.designCapacity(ctx)
-            Analysis.capacityMah(s, design) ?: design
+            val measured = Analysis.capacityMah(if (to - from >= 7 * 86_400_000L) s else load(to - 7 * 86_400_000L, to + 1), design)
+            if (measured != null) prefs.capacityEst = measured
+            // A capacity typed in Settings comes first
+            prefs.designMah.takeIf { it > 0 } ?: measured ?: prefs.capacityEst.takeIf { it > 0 } ?: design
         }
         if (tab == Tab.Reports) { if (openDay == null) loadDays() else if (openDay == DayLog.dayStart(to)) loadReport() }
     }
@@ -419,7 +411,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     rank = withContext(Dispatchers.IO) { com.polemarxos.phonevitals.bench.Online.upload(ctx, r) }
                     done += r.t.toString(); prefs.benchUploaded = done
+                    com.polemarxos.phonevitals.data.DebugLog.i("Bench", "result uploaded, model rank #$rank")
                 } catch (e: Exception) {
+                    com.polemarxos.phonevitals.data.DebugLog.w("Bench", "upload failed", e)
                     if (announce) say("Not shared online yet: ${e.message}. It will be sent later.")
                     return@launch
                 }
@@ -526,6 +520,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Android 13+: the logging notification moves to its own channel, and Android's switch for it opens. */
     fun hideNotification() {
+        com.polemarxos.phonevitals.data.DebugLog.i("App", "hide notification asked")
         prefs.notifMode = 2; changed()
         com.polemarxos.phonevitals.monitor.Notifications.createChannels(ctx)
         applyNotifRefresh()
@@ -548,6 +543,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setOverlay(v: Boolean) {
+        com.polemarxos.phonevitals.data.DebugLog.i("App", "overlay turned ${if (v) "on" else "off"}")
         if (v && !Permissions.canOverlay(ctx)) {
             say("Allow “Display over other apps” for PhoneVitals, then turn the overlay on again")
             Permissions.openOverlay(ctx)
@@ -653,6 +649,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPreviewOthers(o: List<OtherPhone>) { others = o.mapIndexed { i, x -> i.toLong() to x } }
+
+    // ---------------- Debug log ----------------
+    var showDebugLog by mutableStateOf(false)
+    var debugLog by mutableStateOf(""); private set
+    fun loadDebugLog() { viewModelScope.launch { debugLog = withContext(Dispatchers.IO) { com.polemarxos.phonevitals.data.DebugLog.read(ctx) } } }
+    fun clearDebugLog() { com.polemarxos.phonevitals.data.DebugLog.clear(ctx); debugLog = "" }
 
     // ---------------- Diagnostics ----------------
     var showDiagnostics by mutableStateOf(false)

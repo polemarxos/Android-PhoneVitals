@@ -1,6 +1,11 @@
 package com.polemarxos.phonevitals.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -150,5 +155,40 @@ fun durationText(ms: Long): String {
     return when {
         m >= 60 -> "${m / 60} h ${m % 60} min"
         else -> "$m min"
+    }
+}
+
+/**
+ * A tidy picker: values listed under their category (Battery, Since last charge, …), each a chip with a tick when
+ * chosen. [number] shows the order a value was picked in (the widget uses it), or null.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun <T> GroupedPicker(items: List<T>, group: (T) -> String, label: (T) -> String, selected: (T) -> Boolean, number: (T) -> Int? = { null }, onToggle: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        com.polemarxos.phonevitals.core.ItemGroups.ORDER.forEach { g ->
+            val inGroup = items.filter { group(it) == g }
+            if (inGroup.isEmpty()) return@forEach
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(g.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.8.sp)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    inGroup.forEach { it ->
+                        val on = selected(it)
+                        androidx.compose.material3.FilterChip(
+                            selected = on, onClick = { onToggle(it) },
+                            label = { Text(label(it)) },
+                            leadingIcon = if (!on) null else {
+                                {
+                                    val n = number(it)
+                                    if (n != null) Box(Modifier.size(18.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                                        Text("$n", color = MaterialTheme.colorScheme.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    } else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.size(18.dp))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }

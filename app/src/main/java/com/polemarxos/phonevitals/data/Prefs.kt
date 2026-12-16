@@ -81,6 +81,8 @@ class Prefs(context: Context) {
     var benchUploaded: Set<String> get() = sp.getStringSet("benchUploaded", emptySet()) ?: emptySet(); set(v) = sp.edit { putStringSet("benchUploaded", v) }
 
     var checkUpdates: Boolean get() = b("checkUpdates", true); set(v) = setB("checkUpdates", v)
+    /** The battery's capacity as last measured from charging (mAh); 0 = not measured yet. */
+    var capacityEst: Int get() = i("capacityEst", 0); set(v) = setI("capacityEst", v)
     /** Battery design capacity typed by the user; 0 = use the value Android knows. */
     var designMah: Int get() = i("designMah", 0); set(v) = setI("designMah", v)
     /** The user said the HyperOS/MIUI autostart and battery steps are done. */
