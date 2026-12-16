@@ -35,6 +35,13 @@ class WidgetModelTest {
         assertEquals(listOf("40 m", "5 h 20 m", "3 h", "2 d 4 h"), listOf(40, 320, 180, 3120).map { WidgetTiles.duration(it) })
         val since = WidgetTiles.tiles(listOf(WItem.ScreenOn, WItem.Drain), WValues(screenOnMin = 206, drainPerHour = 4.25f), 42)
         assertEquals(listOf("Screen on" to "3 h 26 m", "Drop" to "4.3%/h"), since.map { it.title to it.value })
+        val more = WidgetTiles.tiles(listOf(WItem.Health, WItem.ChargeSpeed, WItem.Network, WItem.SleepToday, WItem.CpuClock),
+            WValues(healthPct = 76, charging = true, watts = 18.24f, netDown = 1_400_000, netUp = 12_000, sleepTodayMin = 130, cpuGhz = 2.35f), 42)
+        assertEquals(listOf("76%", "18.2 W", "↓1.4M ↑12K", "2 h 10 m", "2.35 GHz"), more.map { it.value })
+        assertEquals(1, more[0].warn)
+        assertEquals("hl", more[0].key)
+        assertEquals(listOf("wear", "monitor", "system", "usage", "monitor"), more.map { com.polemarxos.phonevitals.core.TileTarget.of(it.key) })
+        assertEquals(WStyle.TAP_TILE, WStyle().tap)
         val tl = WidgetTiles.tiles(listOf(WItem.TimeLeft), WValues(minutesLeft = 95, charging = true), 42)
         assertEquals("Full in" to "1 h 35 m", tl[0].title to tl[0].value)
         // One size for all values: the longest decides, and it fits the tile

@@ -23,7 +23,10 @@ class OverlayTextTest {
 
     @Test fun sinceLastCharge() {
         val x = v.copy(screenOnMin = 206, drainPerHour = 4.25f)
-        assertEquals("Screen on 3 h 26 m\nDrop 4.3%/h", OverlayText.build(setOf(OvItem.ScreenOn, OvItem.Drain), x))
+        assertEquals("Since charge screen 3 h 26 m  −4.3%/h", OverlayText.build(setOf(OvItem.ScreenOn, OvItem.Drain), x))
+        val y = v.copy(sinceMin = 300, sleepMin = 120, screenTodayMin = 45, netDown = 1_400_000, netUp = 12_000, cpuGhz = 2.35f, healthPct = 93)
+        assertEquals("Health 93%\nSince charge 5 h  sleep 2 h\nToday screen 45 m\nCPU clock 2.35 GHz\nNetwork ↓1.4 MB/s  ↑12 KB/s",
+            OverlayText.build(setOf(OvItem.Health, OvItem.SinceTime, OvItem.SleepC, OvItem.ScreenToday, OvItem.CpuClock, OvItem.Network), y))
     }
 
     @Test fun missingValuesAndEmpty() {

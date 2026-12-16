@@ -144,6 +144,7 @@ class LoggerService : Service() {
             val s = try { sampler.read(now) } catch (_: Exception) { null }
             if (s != null) {
                 latest = s
+                Live.note(this@LoggerService, s)
                 synchronized(pending) {
                     if (Analysis.shouldStore(lastStored, s)) { pending += s; lastStored = s }
                 }

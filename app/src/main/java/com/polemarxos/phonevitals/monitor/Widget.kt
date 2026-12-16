@@ -68,21 +68,29 @@ class Widget : AppWidgetProvider() {
         private val ICON = intArrayOf(R.id.t1_i, R.id.t2_i, R.id.t3_i, R.id.t4_i, R.id.t5_i, R.id.t6_i, R.id.t7_i, R.id.t8_i, R.id.t9_i, R.id.t10_i, R.id.t11_i, R.id.t12_i, R.id.t13_i, R.id.t14_i, R.id.t15_i, R.id.t16_i)
         const val ACTION_REFRESH = "com.polemarxos.phonevitals.WIDGET_REFRESH"
 
-        fun iconOf(title: String): Int = when {
-            title.startsWith("Battery") -> R.drawable.wi_temp
-            title.startsWith("Full in") || title.startsWith("Time") -> R.drawable.wi_clock
-            title.startsWith("Screen") -> R.drawable.wi_screen
-            title.startsWith("Drop") -> R.drawable.wi_drop
-            title.startsWith("Charge") -> R.drawable.wi_battery
-            title.startsWith("Power") -> R.drawable.wi_power
-            title.startsWith("Current") -> R.drawable.wi_current
-            title.startsWith("Voltage") -> R.drawable.wi_voltage
-            title.startsWith("CPU") -> R.drawable.wi_cpu
-            title.startsWith("GPU") -> R.drawable.wi_gpu
-            title.startsWith("Camera") -> R.drawable.wi_camera
-            title.startsWith("RAM") -> R.drawable.wi_ram
-            title.startsWith("Storage") -> R.drawable.wi_storage
+        /** The icon of a tile, by its value's key. */
+        fun iconOf(key: String): Int = when (key) {
+            "bt" -> R.drawable.wi_temp; "bp", "hl" -> R.drawable.wi_battery; "w", "cs" -> R.drawable.wi_power; "ma" -> R.drawable.wi_current
+            "v" -> R.drawable.wi_voltage; "ct", "ghz", "mcc", "mct" -> R.drawable.wi_cpu; "gt" -> R.drawable.wi_gpu; "cam" -> R.drawable.wi_camera
+            "ram" -> R.drawable.wi_ram; "st" -> R.drawable.wi_storage; "so", "sot" -> R.drawable.wi_screen; "dr" -> R.drawable.wi_drop
+            "dsc", "dst" -> R.drawable.wi_sleep; "mbc", "mbt" -> R.drawable.wi_temp; "net" -> R.drawable.wi_net
             else -> R.drawable.wi_clock
+        }
+
+        private val netMeter = Live.NetMeter()
+
+        /** Battery capacity (mAh): typed in Settings, else measured from charging, else Android's design value. */
+        fun capacity(ctx: Context): Int? {
+            val p = Prefs(ctx)
+            return p.designMah.takeIf { it > 0 } ?: p.capacityEst.takeIf { it > 0 } ?: com.polemarxos.phonevitals.sysinfo.SystemInfo.designCapacity(ctx)
+        }
+
+        /** Measured capacity as a share of the design capacity; null until both are known. */
+        fun healthPct(ctx: Context): Int? {
+            val p = Prefs(ctx)
+            val measured = p.capacityEst.takeIf { it > 0 } ?: return null
+            val design = p.designMah.takeIf { it > 0 } ?: com.polemarxos.phonevitals.sysinfo.SystemInfo.designCapacity(ctx) ?: return null
+            return (measured * 100 / design).coerceIn(1, 120)
         }
 
         /** Recent drain in %/h, worked out from the log at most every 10 minutes. */
@@ -134,9 +142,21 @@ class Widget : AppWidgetProvider() {
                 val f = StatFs(Environment.getDataDirectory().path)
                 if (f.totalBytes > 0) (f.totalBytes - f.availableBytes) to f.totalBytes else null
             } catch (_: Exception) { null } else null
-            val since = if (WItem.ScreenOn in need || WItem.Drain in need) ChargeStats.get(ctx) else null
+            val sinceKeys = setOf(WItem.ScreenOn, WItem.Drain, WItem.SinceTime, WItem.SleepC, WItem.MaxBatC, WItem.MaxCpuC)
+            val todayKeys = setOf(WItem.ScreenToday, WItem.SleepToday, WItem.MaxBatT, WItem.MaxCpuT)
+            val since = if (need.any { it in sinceKeys }) ChargeStats.get(ctx) else null
+            val today = if (need.any { it in todayKeys }) ChargeStats.today(ctx) else null
+            val net = if (WItem.Network in need) netMeter.read() else null
+            val cap = capacity(ctx)
+            fun min(ms: Long?) = ms?.let { (it / 60_000L).toInt() }
             return WValues(
                 screenOnMin = since?.let { (it.screenOnMs / 60_000L).toInt() }, drainPerHour = since?.perHour,
+                sinceMin = since?.let { min(System.currentTimeMillis() - it.start) }, sleepMin = min(since?.deepSleepMs), maxBat = since?.maxBat, maxCpu = since?.maxCpu,
+                screenTodayMin = today?.let { min(it.screenOnMs) }, sleepTodayMin = min(today?.deepSleepMs), maxBatToday = today?.maxBat, maxCpuToday = today?.maxCpu,
+                healthPct = if (WItem.Health in need) healthPct(ctx) else null,
+                chargePctH = if (s?.plugged == true && cap != null && s.currentMa > 0) s.currentMa * 100f / cap else null,
+                cpuGhz = if (WItem.CpuClock in need) Live.cpuGhz() else null, uptimeMin = min(Live.uptimeMs()),
+                netDown = net?.first, netUp = net?.second,
                 minutesLeft = if (WItem.TimeLeft in need) minutesLeft(ctx, s) else null,
                 batTemp = s?.tempC, batPct = s?.level, charging = s?.plugged == true, currentMa = s?.currentMa, watts = s?.watts,
                 voltageMv = s?.voltageMv, cpuTemp = s?.cpuTempC, gpuTemp = s?.gpuTempC, camTemp = cam, ramUsed = ram?.first, ramTotal = ram?.second, stUsed = st?.first, stTotal = st?.second,
@@ -179,7 +199,7 @@ class Widget : AppWidgetProvider() {
                 v.setTextViewTextSize(TITLE[i], dip, titleDp)
                 if (icons) {
                     v.setViewVisibility(ICON[i], View.VISIBLE)
-                    v.setImageViewResource(ICON[i], iconOf(t.title))
+                    v.setImageViewResource(ICON[i], iconOf(t.key))
                     v.setInt(ICON[i], "setColorFilter", st.accent)
                 } else v.setViewVisibility(ICON[i], View.GONE)
                 v.setTextColor(TITLE[i], st.dimText())
@@ -203,6 +223,10 @@ class Widget : AppWidgetProvider() {
                 v.setTextColor(R.id.w_time, st.dimText())
             }
             v.setOnClickPendingIntent(R.id.w_root, tapIntent(ctx, st.tap, id))
+            if (st.tap == WStyle.TAP_TILE) {
+                // Each tile opens its own screen; the rest of the widget opens the app
+                for (i in tiles.indices.take(g.slots)) v.setOnClickPendingIntent(TILE[i], openScreen(ctx, com.polemarxos.phonevitals.core.TileTarget.of(tiles[i].key)))
+            }
         }
 
         /** Sizes (dp) the widget gets a ready-made layout for, so the launcher can switch at once while resizing. */
@@ -233,6 +257,12 @@ class Widget : AppWidgetProvider() {
             val (w, h) = sizeDp(manager, id)
             return rv(w, h)
         }
+
+        /** Opens the app on one screen (see [com.polemarxos.phonevitals.core.TileTarget]). */
+        private fun openScreen(ctx: Context, target: String): PendingIntent =
+            PendingIntent.getActivity(ctx, 30 + target.hashCode() % 50, Intent(ctx, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_OPEN).putExtra(MainActivity.EXTRA_SCREEN, target).setData(android.net.Uri.parse("phonevitals://open/$target"))
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         /** What a tap on the widget does (chosen for each widget). */
         private fun tapIntent(ctx: Context, tap: Int, id: Int): PendingIntent {

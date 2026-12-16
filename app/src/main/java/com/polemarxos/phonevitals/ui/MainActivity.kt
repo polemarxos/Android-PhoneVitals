@@ -45,6 +45,11 @@ import androidx.compose.ui.unit.dp
 import com.polemarxos.phonevitals.update.Updater
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val ACTION_OPEN = "com.polemarxos.phonevitals.OPEN_SCREEN"
+        const val EXTRA_SCREEN = "screen"
+    }
+
     private val vm: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +67,17 @@ class MainActivity : ComponentActivity() {
     /** "Hide notification" in the logging notification. */
     private fun handle(i: android.content.Intent?) {
         if (i?.action == com.polemarxos.phonevitals.monitor.LoggerService.ACTION_HIDE) { i.action = null; vm.hideNotification() }
+        if (i?.action == ACTION_OPEN) {
+            // From a widget tile: open its screen
+            vm.showSettings = false
+            when (i.getStringExtra(EXTRA_SCREEN)) {
+                com.polemarxos.phonevitals.core.TileTarget.USAGE -> vm.tab = Tab.Apps
+                com.polemarxos.phonevitals.core.TileTarget.SYSTEM -> vm.tab = Tab.System
+                com.polemarxos.phonevitals.core.TileTarget.WEAR -> { vm.tab = Tab.Reports; vm.logView = LogView.Wear }
+                else -> vm.tab = Tab.Monitor
+            }
+            i.action = null
+        }
     }
 
     override fun onStart() { super.onStart(); vm.setVisible(true) }

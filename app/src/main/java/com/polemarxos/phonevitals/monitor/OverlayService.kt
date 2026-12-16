@@ -210,11 +210,7 @@ class OverlayService : Service() {
                     ramPct = if (OvItem.Ram in items) ramPct() else null,
                     thermal = if (s.thermal > 0) Battery.thermalName(s.thermal) else null,
                     time = timeFmt.format(java.util.Date()),
-                ).let { v ->
-                    if (OvItem.ScreenOn in items || OvItem.Drain in items) ChargeStats.get(this@OverlayService)?.let {
-                        v.copy(screenOnMin = (it.screenOnMs / 60_000L).toInt(), drainPerHour = it.perHour)
-                    } ?: v else v
-                }
+                ).let { v -> extras(v, items, s) }
                 v.text = OverlayText.build(items, vals, prefs.ovLayout, prefs.ovShortLabels)
                 v.setTextColor(when {
                     !prefs.ovWarn -> prefs.ovTextColor
@@ -225,6 +221,29 @@ class OverlayService : Service() {
             } catch (_: Exception) {}
             handler.postDelayed(this, prefs.ovRefreshSec * 1000L)
         }
+    }
+
+    private val net = Live.NetMeter()
+
+    /** The values that come from the log or the system (since the last charge, today, health, network…). */
+    private fun extras(v: OvValues, items: Set<OvItem>, s: com.polemarxos.phonevitals.core.Sample): OvValues {
+        fun min(ms: Long?) = ms?.let { (it / 60_000L).toInt() }
+        val sinceKeys = setOf(OvItem.ScreenOn, OvItem.Drain, OvItem.SinceTime, OvItem.SleepC, OvItem.MaxBatC, OvItem.MaxCpuC)
+        val todayKeys = setOf(OvItem.ScreenToday, OvItem.SleepToday, OvItem.MaxBatT, OvItem.MaxCpuT)
+        val since = if (items.any { it in sinceKeys }) ChargeStats.get(this) else null
+        val today = if (items.any { it in todayKeys }) ChargeStats.today(this) else null
+        val n = if (OvItem.Network in items) net.read() else null
+        val cap = Widget.capacity(this)
+        return v.copy(
+            screenOnMin = min(since?.screenOnMs), drainPerHour = since?.perHour, sinceMin = since?.let { min(System.currentTimeMillis() - it.start) },
+            sleepMin = min(since?.deepSleepMs), maxBat = since?.maxBat, maxCpu = since?.maxCpu,
+            screenTodayMin = min(today?.screenOnMs), sleepTodayMin = min(today?.deepSleepMs), maxBatToday = today?.maxBat, maxCpuToday = today?.maxCpu,
+            healthPct = if (OvItem.Health in items) Widget.healthPct(this) else null,
+            chargeW = if (s.plugged) kotlin.math.abs(s.watts) else null,
+            chargePctH = if (s.plugged && cap != null && s.currentMa > 0) s.currentMa * 100f / cap else null,
+            cpuGhz = if (OvItem.CpuClock in items) Live.cpuGhz() else null, uptimeMin = min(Live.uptimeMs()),
+            netDown = n?.first, netUp = n?.second,
+        )
     }
 
     private fun ramPct(): Int? = try {

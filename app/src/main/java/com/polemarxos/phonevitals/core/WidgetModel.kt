@@ -10,13 +10,26 @@ enum class WItem(val key: String, val label: String, val title: String, val grou
     Current("ma", "Current", "Current", ItemGroups.BATTERY),
     Voltage("v", "Voltage", "Voltage", ItemGroups.BATTERY),
     TimeLeft("tl", "Time left", "Time left", ItemGroups.BATTERY),
+    ChargeSpeed("cs", "Charging speed", "Charging", ItemGroups.BATTERY),
+    Health("hl", "Health %", "Health", ItemGroups.BATTERY),
+    SinceTime("sc", "Time since charge", "Since charge", ItemGroups.SINCE),
     ScreenOn("so", "Screen on", "Screen on", ItemGroups.SINCE),
+    SleepC("dsc", "Deep sleep", "Deep sleep", ItemGroups.SINCE),
     Drain("dr", "Drop per hour", "Drop", ItemGroups.SINCE),
+    MaxBatC("mbc", "Max battery temp", "Max battery", ItemGroups.SINCE),
+    MaxCpuC("mcc", "Max CPU temp", "Max CPU", ItemGroups.SINCE),
+    ScreenToday("sot", "Screen on", "Screen today", ItemGroups.TODAY),
+    SleepToday("dst", "Deep sleep", "Sleep today", ItemGroups.TODAY),
+    MaxBatT("mbt", "Max battery temp", "Max bat. today", ItemGroups.TODAY),
+    MaxCpuT("mct", "Max CPU temp", "Max CPU today", ItemGroups.TODAY),
     CpuTemp("ct", "CPU temp", "CPU", ItemGroups.CHIPS),
+    CpuClock("ghz", "CPU clock (GHz)", "CPU clock", ItemGroups.CHIPS),
     GpuTemp("gt", "GPU temp", "GPU", ItemGroups.CHIPS),
     CamTemp("cam", "Camera temp", "Camera", ItemGroups.CHIPS),
     Ram("ram", "RAM", "RAM", ItemGroups.MEMORY),
-    Storage("st", "Storage", "Storage", ItemGroups.MEMORY);
+    Storage("st", "Storage", "Storage", ItemGroups.MEMORY),
+    Network("net", "Network speed", "Network", ItemGroups.OTHER),
+    Uptime("up", "Uptime", "Uptime", ItemGroups.OTHER);
 
     companion object {
         val DEFAULT = listOf(BatTemp, BatPct, CpuTemp, GpuTemp, Power, Current, Ram, Storage)
@@ -64,8 +77,8 @@ data class WStyle(
     val memTotal: Boolean = false,
     /** A small icon before each tile title. */
     val icons: Boolean = true,
-    /** What a tap does: [TAP_OPEN], [TAP_REFRESH], [TAP_OVERLAY] or [TAP_SETTINGS]. */
-    val tap: Int = TAP_OPEN,
+    /** What a tap does: [TAP_TILE], [TAP_OPEN], [TAP_REFRESH], [TAP_OVERLAY] or [TAP_SETTINGS]. */
+    val tap: Int = TAP_TILE,
     /** Number of tile columns; 0 = automatic (the arrangement where the values read biggest). */
     val cols: Int = 0,
 ) {
@@ -94,6 +107,8 @@ data class WStyle(
         const val TAP_REFRESH = 1
         const val TAP_OVERLAY = 2
         const val TAP_SETTINGS = 3
+        /** Each tile opens its own screen: battery → Battery usage, temperatures → Monitor, memory → System, health → Battery wear. */
+        const val TAP_TILE = 4
 
         fun fromJson(s: String?): WStyle {
             if (s.isNullOrBlank() || '=' !in s) return WStyle()
@@ -108,7 +123,7 @@ data class WStyle(
                     bg = i("bg", d.bg), text = i("text", d.text), accent = i("accent", d.accent), alpha = i("alpha", d.alpha),
                     rounded = b("rounded", true), header = b("header", true), warn = b("warn", true), bars = b("bars", true),
                     mem = i("mem", MEM_PCT).coerceIn(0, 2), memTotal = b("memTotal", false),
-                    icons = b("icons", true), tap = i("tap", TAP_OPEN).coerceIn(0, 3), cols = i("cols", 0).coerceIn(0, 4),
+                    icons = b("icons", true), tap = i("tap", TAP_TILE).coerceIn(0, 4), cols = i("cols", 0).coerceIn(0, 4),
                 )
             } catch (_: Exception) { WStyle() }
         }
@@ -125,6 +140,11 @@ data class WValues(
     val minutesLeft: Int? = null,
     /** Since the phone came off the charger: screen-on minutes and battery % lost per hour. */
     val screenOnMin: Int? = null, val drainPerHour: Float? = null,
+    val sinceMin: Int? = null, val sleepMin: Int? = null, val maxBat: Float? = null, val maxCpu: Float? = null,
+    /** Today. */
+    val screenTodayMin: Int? = null, val sleepTodayMin: Int? = null, val maxBatToday: Float? = null, val maxCpuToday: Float? = null,
+    val healthPct: Int? = null, val chargePctH: Float? = null,
+    val cpuGhz: Float? = null, val uptimeMin: Int? = null, val netDown: Long? = null, val netUp: Long? = null,
 ) {
     val ramPct: Int? get() = pct(ramUsed, ramTotal)
     val storagePct: Int? get() = pct(stUsed, stTotal)
@@ -132,7 +152,7 @@ data class WValues(
 }
 
 /** One tile: a small title, a big value, an optional bar (0–100) and a warning level (0 ok, 1 warm, 2 hot). */
-data class WTile(val title: String, val value: String, val pct: Int? = null, val warn: Int = 0)
+data class WTile(val title: String, val value: String, val pct: Int? = null, val warn: Int = 0, val key: String = "")
 
 /** Home-screen sizes in cells, for the set-up preview (a cell is about 78 × 92 dp). */
 enum class WSize(val label: String, val cw: Int, val ch: Int) {
@@ -205,7 +225,28 @@ object WidgetTiles {
             WItem.TimeLeft -> v.minutesLeft?.let { WTile(if (v.charging) "Full in" else item.title, duration(it)) }
             WItem.ScreenOn -> v.screenOnMin?.let { WTile(item.title, duration(it)) }
             WItem.Drain -> v.drainPerHour?.let { WTile(item.title, String.format(Locale.US, "%.1f%%/h", it)) }
-        }
+            WItem.ChargeSpeed -> WTile(item.title, if (!v.charging || v.watts == null) "–" else String.format(Locale.US, "%.1f W", kotlin.math.abs(v.watts)))
+            WItem.Health -> v.healthPct?.let { WTile(item.title, "$it%", pct = it.coerceIn(0, 100), warn = if (it < 70) 2 else if (it < 80) 1 else 0) }
+            WItem.SinceTime -> v.sinceMin?.let { WTile(item.title, duration(it)) }
+            WItem.SleepC -> v.sleepMin?.let { WTile(item.title, duration(it)) }
+            WItem.MaxBatC -> v.maxBat?.let { WTile(item.title, String.format(Locale.US, "%.1f°", it), warn = lvl(it, hotC - 4f, hotC.toFloat())) }
+            WItem.MaxCpuC -> v.maxCpu?.let { WTile(item.title, String.format(Locale.US, "%.0f°", it), warn = lvl(it, 65f, 80f)) }
+            WItem.ScreenToday -> v.screenTodayMin?.let { WTile(item.title, duration(it)) }
+            WItem.SleepToday -> v.sleepTodayMin?.let { WTile(item.title, duration(it)) }
+            WItem.MaxBatT -> v.maxBatToday?.let { WTile(item.title, String.format(Locale.US, "%.1f°", it), warn = lvl(it, hotC - 4f, hotC.toFloat())) }
+            WItem.MaxCpuT -> v.maxCpuToday?.let { WTile(item.title, String.format(Locale.US, "%.0f°", it), warn = lvl(it, 65f, 80f)) }
+            WItem.CpuClock -> v.cpuGhz?.let { WTile(item.title, String.format(Locale.US, "%.2f GHz", it)) }
+            WItem.Uptime -> v.uptimeMin?.let { WTile(item.title, duration(it)) }
+            WItem.Network -> if (v.netDown == null || v.netUp == null) WTile(item.title, "–")
+                else WTile(item.title, "↓" + shortSpeed(v.netDown) + " ↑" + shortSpeed(v.netUp))
+        }?.copy(key = item.key)
+    }
+
+    /** "850 B", "12 K", "1.4 M" (per second; the tile title says what it is). */
+    fun shortSpeed(bps: Long): String = when {
+        bps >= 1_000_000 -> String.format(Locale.US, "%.1fM", bps / 1_000_000.0)
+        bps >= 1_000 -> String.format(Locale.US, "%.0fK", bps / 1_000.0)
+        else -> "${bps}B"
     }
 
     /** "40 m", "5 h 20 m", "2 d 4 h". */
@@ -324,5 +365,16 @@ object WLayout {
             if (best != null && (best.valueDp >= READABLE_DP || n == 1)) return best
         }
         return fallback!!
+    }
+}
+
+/** The app screen a tile opens when tapped (with "Opens the matching screen"). */
+object TileTarget {
+    const val MONITOR = "monitor"; const val USAGE = "usage"; const val SYSTEM = "system"; const val WEAR = "wear"
+    fun of(key: String): String = when (key) {
+        "bp", "tl", "sc", "so", "dsc", "dr", "sot", "dst" -> USAGE
+        "ram", "st", "net", "up" -> SYSTEM
+        "hl" -> WEAR
+        else -> MONITOR
     }
 }

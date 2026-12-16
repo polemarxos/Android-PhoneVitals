@@ -164,9 +164,10 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
                 Hint("The bar always shows how full it is.")
             }
             Section("Tap") {
-                Choice("A tap on the widget", listOf(WStyle.TAP_OPEN, WStyle.TAP_REFRESH, WStyle.TAP_OVERLAY, WStyle.TAP_SETTINGS), st.tap, {
-                    when (it) { WStyle.TAP_REFRESH -> "Refreshes it"; WStyle.TAP_OVERLAY -> "Turns the overlay on/off"; WStyle.TAP_SETTINGS -> "Opens these settings"; else -> "Opens PhoneVitals" }
+                Choice("A tap on the widget", listOf(WStyle.TAP_TILE, WStyle.TAP_OPEN, WStyle.TAP_REFRESH, WStyle.TAP_OVERLAY, WStyle.TAP_SETTINGS), st.tap, {
+                    when (it) { WStyle.TAP_TILE -> "Opens the matching screen"; WStyle.TAP_REFRESH -> "Refreshes it"; WStyle.TAP_OVERLAY -> "Turns the overlay on/off"; WStyle.TAP_SETTINGS -> "Opens these settings"; else -> "Opens PhoneVitals" }
                 }) { st = st.copy(tap = it) }
+                if (st.tap == WStyle.TAP_TILE) Hint("Each tile opens its own screen: battery, charge, screen-on and sleep tiles → Battery usage; temperatures, power and current → Monitor; RAM, storage, network and uptime → System; health → Battery wear.")
                 if (st.tap == WStyle.TAP_OVERLAY) Hint("Needs “Display over other apps” (allowed when the overlay was turned on once in the app).")
             }
             Section("Details") {
@@ -209,7 +210,7 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                     Column(Modifier.weight(1f).fillMaxSize().padding(2.dp * scale).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
                         .padding(start = tilePad, end = tilePad, top = 4.dp * scale, bottom = 5.dp * scale)) {
                         Row(Modifier.height(14.dp * scale), verticalAlignment = Alignment.CenterVertically) {
-                            if (g.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.title)), null,
+                            if (g.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.key)), null,
                                 Modifier.padding(end = 3.dp * scale).size(12.dp * scale), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent))
                             Text(t.title, color = dim, fontSize = sz(g.titleDp), lineHeight = sz(g.titleDp) * 1.2f, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }

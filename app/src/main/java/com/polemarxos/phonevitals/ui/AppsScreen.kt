@@ -61,7 +61,7 @@ fun AppsScreen(vm: AppViewModel) {
                         TextButton(onClick = { Permissions.openUsageAccess(ctx) }) { Text("Open Usage access") }
                     }
                 }
-                LaunchedEffect(Unit) { if (vm.range !in Range.USAGE) vm.selectRange(Range.H24) }
+                LaunchedEffect(Unit) { if (vm.range !in Range.USAGE) vm.selectRange(Range.LastCharge) }
                 Choice(null, Range.USAGE, vm.range, { it.label }) { vm.selectRange(it) }
                 if (vm.range == Range.LastCharge) vm.rangeFrom?.let { Hint("Since " + sinceText(it)) }
                 Choice(null, AppSort.entries, sort, { it.label }) { sort = it }
@@ -71,6 +71,15 @@ fun AppsScreen(vm: AppViewModel) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BigValue(dropPerHour?.let { String.format(Locale.US, "%.1f%%", it) } ?: "–", "Drop per hour", Orange, Modifier.weight(1f))
                         BigValue(durationText(onScreenMs), "Screen on", Violet, Modifier.weight(1f))
+                    }
+                    val sc = vm.since
+                    if (vm.range == Range.LastCharge && sc != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigValue(sc.deepSleepMs?.let { durationText(it) } ?: "–", "Deep sleep", Sky, Modifier.weight(1f))
+                        BigValue("−${sc.usedPct}%", "Battery used", Orange, Modifier.weight(1f))
+                    }
+                    if (vm.range == Range.LastCharge && sc != null && (sc.maxBat != null || sc.maxCpu != null)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigValue(sc.maxBat?.let { "${fmt1(it)} °C" } ?: "–", "Max battery temp", Orange, Modifier.weight(1f))
+                        BigValue(sc.maxCpu?.let { "${it.toInt()} °C" } ?: "–", "Max CPU temp", Orange, Modifier.weight(1f))
                     }
                     if (totalMah >= 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BigValue("${totalMah.toInt()} mAh", "Used by apps on screen", Green, Modifier.weight(1f))

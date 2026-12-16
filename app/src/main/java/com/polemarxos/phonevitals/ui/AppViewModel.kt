@@ -149,7 +149,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------- History ----------------
-    var range by mutableStateOf(Range.H24)
+    var range by mutableStateOf(Range.LastCharge)
     var samples by mutableStateOf<List<Sample>>(emptyList()); private set
     var samplesFrom by mutableStateOf(0L); private set
     var samplesTo by mutableStateOf(0L); private set
@@ -183,6 +183,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loggerRunning = true; storedCount = s.size.toLong()
     }
 
+    /** Figures since the last charge (deep sleep, max temperatures), for Battery usage. */
+    var since by mutableStateOf<com.polemarxos.phonevitals.monitor.ChargeStats.Since?>(null); private set
+
     /** Start of the shown range (for "Since last charge", when it came off the charger). */
     var rangeFrom by mutableStateOf<Long?>(null); private set
 
@@ -191,6 +194,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val to = System.currentTimeMillis()
         val from = if (range == Range.LastCharge) withContext(Dispatchers.IO) { com.polemarxos.phonevitals.monitor.ChargeStats.lastChargeEnd(ctx, to, (now ?: LoggerService.latest)?.plugged == true) } ?: (to - range.ms) else to - range.ms
         rangeFrom = from
+        if (range == Range.LastCharge) since = withContext(Dispatchers.IO) { com.polemarxos.phonevitals.monitor.ChargeStats.get(ctx, maxAgeMs = 0) }
         val interval = prefs.intervalMin * 60_000L
         val (s, stats, rate, count) = withContext(Dispatchers.IO) {
             val s = load(from, to + 1)

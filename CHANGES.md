@@ -1,5 +1,16 @@
 # Changes
 
+## 1.16.0
+- Widget: new tap action **Opens the matching screen** (now the default): tap a tile to open its screen: battery, charge, screen-on and sleep tiles → Battery usage; temperatures, power and current → Monitor; RAM, storage, network and uptime → System; health → Battery wear.
+- **Since last charge** is now the default range everywhere (Monitor and Battery usage).
+- New values for the widget and the overlay:
+  - Battery: **health %** (measured capacity against the design capacity) and **charging speed** (W, and %/h on the overlay).
+  - Since last charge: **time since the charge**, **deep sleep**, **max battery and CPU temperature** (with screen on and drop per hour).
+  - Today: **screen on**, **deep sleep**, **max battery and CPU temperature**.
+  - Phone: **network speed** (down and up), **CPU clock** (GHz) and **uptime**.
+- Battery usage, *Since last charge*: also deep sleep, battery used, and the max battery and CPU temperature.
+- Deep sleep is worked out from Android's clocks, from snapshots taken when the phone comes off the charger and at midnight (or since a restart).
+
 ## 1.15.0
 - Widget and overlay settings: the values are listed under categories (Battery, Since last charge, Processor and camera, Memory and storage, Other), with a tick on the chosen ones; in the widget the tick shows the order they appear in.
 - New values for the widget and the overlay: **Screen on** and **Drop per hour** since the phone last came off the charger.
