@@ -222,10 +222,14 @@ class Widget : AppWidgetProvider() {
                 v.setTextViewText(R.id.w_time, time?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) } ?: "")
                 v.setTextColor(R.id.w_time, st.dimText())
             }
-            v.setOnClickPendingIntent(R.id.w_root, tapIntent(ctx, st.tap, id))
-            if (st.tap == WStyle.TAP_TILE) {
-                // Each tile opens its own screen; the rest of the widget opens the app
-                for (i in tiles.indices.take(g.slots)) v.setOnClickPendingIntent(TILE[i], openScreen(ctx, com.polemarxos.phonevitals.core.TileTarget.of(tiles[i].key)))
+            val tap = tapIntent(ctx, st.tap, id)
+            v.setOnClickPendingIntent(R.id.w_root, tap)
+            // Every tile gets its click set each time: a launcher re-applies a new layout over the old views, and a
+            // tile would otherwise keep the action it had before (e.g. still opening a screen after switching to
+            // "Turns the overlay on/off").
+            for (i in 0 until g.slots) {
+                val t = tiles.getOrNull(i) ?: continue
+                v.setOnClickPendingIntent(TILE[i], if (st.tap == WStyle.TAP_TILE) openScreen(ctx, com.polemarxos.phonevitals.core.TileTarget.of(t.key)) else tap)
             }
         }
 

@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,7 +122,7 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 16.dp, vertical = 10.dp).padding(bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
                 OutlinedButton(onClick = onCancel) { Text("Cancel") }
-                Button(onClick = { onSave(st) }) { Text("Save") }
+                Button(onClick = { onSave(st) }, Modifier.testTag("save")) { Text("Save") }
             }
         },
     ) { pad ->
@@ -231,6 +232,7 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                 row.forEach { t ->
                     val dragging = t.key == dragKey
                     Column(Modifier.weight(1f).fillMaxSize()
+                        .testTag("tile_" + t.key)
                         .onGloballyPositioned { rects[t.key] = it.boundsInRoot() }
                         .then(if (onMove == null || t.key.isEmpty()) Modifier else Modifier.pointerInput(t.key) {
                             detectDragGesturesAfterLongPress(
@@ -238,7 +240,9 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
                                 onDrag = { ch, d -> ch.consume(); dragOff += d },
                                 onDragEnd = {
                                     val c = rects[t.key]?.center?.plus(dragOff)
-                                    val target = c?.let { p -> rects.entries.firstOrNull { it.key != t.key && it.value.contains(p) }?.key }
+                                    // Only tiles on screen now count (positions of values removed or moved off are stale)
+                                    val shown = g.tiles.map { it.key }.toSet()
+                                    val target = c?.let { p -> rects.entries.firstOrNull { it.key != t.key && it.key in shown && it.value.contains(p) }?.key }
                                     if (target != null) onMove(t.key, target)
                                     dragKey = null; dragOff = androidx.compose.ui.geometry.Offset.Zero
                                 },

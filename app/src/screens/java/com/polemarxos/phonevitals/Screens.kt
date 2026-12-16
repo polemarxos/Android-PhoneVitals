@@ -8,6 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -232,6 +235,30 @@ class Screens {
             }
         }
         compose.onRoot().captureRoboImage("build/layout/widget_preview_small.png")
+    }
+
+    /** Dragging a tile in the set-up preview moves it, and Save keeps the new order. */
+    @Test fun c11_widget_drag() {
+        val vals = com.polemarxos.phonevitals.core.WValues(31.4f, 76, false, -420, -1.6f, 3910, 38f, 36f, 33f, 7_400_000_000L, 11_600_000_000L, 108_000_000_000L, 490_000_000_000L)
+        var saved: com.polemarxos.phonevitals.core.WStyle? = null
+        val W = com.polemarxos.phonevitals.core.WItem
+        compose.setContent {
+            MaterialTheme(colorScheme = AppColors) {
+                com.polemarxos.phonevitals.ui.WidgetSetup(com.polemarxos.phonevitals.core.WStyle(items = listOf(W.BatTemp, W.CpuTemp, W.GpuTemp, W.Ram), header = false), vals, 42, false, 234f to 270f, {}) { saved = it }
+            }
+        }
+        val from = compose.onNodeWithTag("tile_bt").fetchSemanticsNode().boundsInRoot.center
+        val to = compose.onNodeWithTag("tile_ram").fetchSemanticsNode().boundsInRoot.center
+        compose.onNodeWithTag("tile_bt").performTouchInput {
+            down(center); advanceEventTime(900)
+            val d = to - from
+            repeat(10) { moveBy(d / 10f) }
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("save").performClick()
+        val order = saved?.items?.map { it.key }
+        org.junit.Assert.assertEquals(listOf("ct", "gt", "ram", "bt"), order)
     }
 
     /** The widget set-up screen. */
