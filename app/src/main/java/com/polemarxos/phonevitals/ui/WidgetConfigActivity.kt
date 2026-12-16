@@ -45,6 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -119,11 +125,21 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
             }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Section("Preview") {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF3B4A5C)).padding(16.dp), contentAlignment = Alignment.Center) {
-                    WidgetPreview(st, vals, hot, size, if (size == realSize) real else null)
+        Column(Modifier.padding(pad).fillMaxSize()) {
+        // The preview stays at the top while the settings below scroll, so every change shows at once
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF3B4A5C)).padding(10.dp), contentAlignment = Alignment.Center) {
+                WidgetPreview(st, vals, hot, size, if (size == realSize) real else null, maxH = 210f) { from, to ->
+                    // Dragged in the preview: move that value before/after the one it was dropped on
+                    val a = st.items.indexOfFirst { it.key == from }; val b = st.items.indexOfFirst { it.key == to }
+                    if (a >= 0 && b >= 0 && a != b) st = st.copy(items = st.items.toMutableList().apply { add(b, removeAt(a)) })
                 }
+            }
+            Text("Hold a tile and drag it to move it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Section("Layout") {
                 Choice("Columns", listOf(0, 1, 2, 3, 4), st.cols, { if (it == 0) "Auto" else "$it" }) { st = st.copy(cols = it) }
                 Hint(if (st.cols == 0) "Auto arranges your values so all of them show as big as possible." else "The widget uses ${st.cols} column${if (st.cols == 1) "" else "s"}, and as many rows as it needs.")
                 Choice("Preview at size", WSize.entries, size, { if (it == realSize) "${it.label} (this widget)" else it.label }) { size = it }
@@ -178,17 +194,23 @@ fun WidgetSetup(start: WStyle, vals: WValues, hot: Int, allWidgets: Boolean, rea
             }
             Spacer(Modifier.height(8.dp))
         }
+        }
     }
 }
 
 /** The widget drawn as on the home screen, laid out exactly like it ([real] = this widget's size in dp). */
 @Composable
-fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pair<Float, Float>? = null) {
+fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pair<Float, Float>? = null, maxH: Float = 1000f,
+                  onMove: ((String, String) -> Unit)? = null) {
     val st = style.resolved()
     var w = real?.first ?: size.wDp; var h = real?.second ?: size.hDp
     // Shown smaller if it doesn't fit the screen; the layout is worked out for the real size
     val g = com.polemarxos.phonevitals.core.WLayout.choose(WidgetTiles.tiles(st.items, vals, hot, st), w, h, st)
-    val scale = if (w > 310f) 310f / w else 1f
+    val scale = minOf(1f, 310f / w, maxH / h)
+    // Dragging a tile: which one, how far, and where every tile is (to find the one it is dropped on)
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragOff by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val rects = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     w *= scale; h *= scale
     val d = androidx.compose.ui.platform.LocalDensity.current
     fun sz(dp: Float) = with(d) { (dp * scale).dp.toSp() }
@@ -205,9 +227,28 @@ fun WidgetPreview(style: WStyle, vals: WValues, hot: Int, size: WSize, real: Pai
             Text(timeText(System.currentTimeMillis()), color = dim, fontSize = sz(11f), lineHeight = sz(13f))
         }
         g.tiles.chunked(g.cols).forEach { row ->
-            Row(Modifier.weight(1f).fillMaxWidth()) {
+            Row(Modifier.weight(1f).fillMaxWidth().zIndex(if (row.any { it.key == dragKey }) 1f else 0f)) {
                 row.forEach { t ->
-                    Column(Modifier.weight(1f).fillMaxSize().padding(2.dp * scale).clip(RoundedCornerShape(14.dp)).background(Color(0x17808A9A))
+                    val dragging = t.key == dragKey
+                    Column(Modifier.weight(1f).fillMaxSize()
+                        .onGloballyPositioned { rects[t.key] = it.boundsInRoot() }
+                        .then(if (onMove == null || t.key.isEmpty()) Modifier else Modifier.pointerInput(t.key) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { dragKey = t.key; dragOff = androidx.compose.ui.geometry.Offset.Zero },
+                                onDrag = { ch, d -> ch.consume(); dragOff += d },
+                                onDragEnd = {
+                                    val c = rects[t.key]?.center?.plus(dragOff)
+                                    val target = c?.let { p -> rects.entries.firstOrNull { it.key != t.key && it.value.contains(p) }?.key }
+                                    if (target != null) onMove(t.key, target)
+                                    dragKey = null; dragOff = androidx.compose.ui.geometry.Offset.Zero
+                                },
+                                onDragCancel = { dragKey = null; dragOff = androidx.compose.ui.geometry.Offset.Zero },
+                            )
+                        })
+                        .graphicsLayer {
+                            if (dragging) { translationX = dragOff.x; translationY = dragOff.y; scaleX = 1.06f; scaleY = 1.06f; shadowElevation = 12f }
+                        }
+                        .padding(2.dp * scale).clip(RoundedCornerShape(14.dp)).background(if (dragging) Color(0x33808A9A) else Color(0x17808A9A))
                         .padding(start = tilePad, end = tilePad, top = 4.dp * scale, bottom = 5.dp * scale)) {
                         Row(Modifier.height(14.dp * scale), verticalAlignment = Alignment.CenterVertically) {
                             if (g.icons) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(Widget.iconOf(t.key)), null,
