@@ -53,7 +53,7 @@ enum class Range(val label: String, val ms: Long) {
     H6("6 h", 6 * 3_600_000L), H24("24 h", 24 * 3_600_000L), D7("7 days", 7 * 86_400_000L), D30("30 days", 30 * 86_400_000L);
 
     companion object {
-        val MONITOR = listOf(H6, H24, D7, D30, LastCharge)
+        val MONITOR = listOf(LastCharge, H6, H24, D7, D30)
         val USAGE = listOf(LastCharge, H24, D7, D30)
     }
 }
