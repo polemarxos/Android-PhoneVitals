@@ -1,5 +1,12 @@
 # Changes
 
+## 1.15.0
+- Widget and overlay settings: the values are listed under categories (Battery, Since last charge, Processor and camera, Memory and storage, Other), with a tick on the chosen ones; in the widget the tick shows the order they appear in.
+- New values for the widget and the overlay: **Screen on** and **Drop per hour** since the phone last came off the charger.
+- Battery usage: **Drop per hour** (how fast the battery % fell while off the charger) and **Screen on** for the chosen range, and **%/h** for each app.
+- Battery usage: "Of the battery" is now "Of a full charge" and is explained. It showed "–" after the app restarted on a short range: the battery capacity is now measured from the last 7 days and kept, and a capacity typed in Settings is used first.
+- New **Debug log** (Settings → About): what the app did and what went wrong (background log, overlay, notification, widget resizes and style changes, uploads, errors, crashes), newest first; share or clear it. Kept on the phone, at most ~256 KB.
+
 ## 1.14.0
 - Battery usage: new **Since last charge** range (from when the phone last came off the charger; while charging, since the charge before), shown with its start time. The 6 h range is gone from Battery usage (Monitor keeps it and gets *Since last charge* too).
 
