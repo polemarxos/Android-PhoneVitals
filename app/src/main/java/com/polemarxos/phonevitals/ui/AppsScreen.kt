@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,24 +80,34 @@ fun AppsScreen(vm: AppViewModel) {
                         s.indices.sumOf { i -> if (s[i].screenOn && !s[i].plugged) d[i] else 0L }
                     }
                 }
-                Section(if (vm.range == Range.LastCharge) "Since last charge" else "In this period") {
-                    val sc = vm.since.takeIf { vm.range == Range.LastCharge }
-                    val tiles = buildList<@Composable (Modifier) -> Unit> {
-                        add { m -> StatTile("Drop per hour", dropPerHour?.let { String.format(Locale.US, "%.1f%%", it) } ?: "–", Orange, m, Icons.AutoMirrored.Filled.TrendingDown) }
-                        add { m -> StatTile("Screen on", durationText(onScreenMs), Violet, m, Icons.Filled.PhoneAndroid) }
-                        if (sc != null) {
-                            add { m -> StatTile("Battery used", "−${sc.usedPct}%", Orange, m, Icons.Filled.BatteryStd) }
-                            add { m -> StatTile("Deep sleep", sc.deepSleepMs?.let { durationText(it) } ?: "–", Sky, m, Icons.Filled.Bedtime) }
-                            if (sc.maxBat != null || sc.maxCpu != null) {
-                                add { m -> StatTile("Max battery", sc.maxBat?.let { "${fmt1(it)}°" } ?: "–", tempColor(sc.maxBat ?: 0f, vm.prefs.hotC), m, Icons.Filled.Thermostat) }
-                                add { m -> StatTile("Max CPU", sc.maxCpu?.let { "${it.toInt()}°" } ?: "–", Red, m, Icons.Filled.Memory) }
-                            }
-                        }
-                        if (totalMah >= 1) {
-                            add { m -> StatTile("Used by apps", "${totalMah.toInt()} mAh", Green, m, Icons.Filled.Apps) }
-                            add { m -> StatTile("Of a full charge", pct(totalMah, vm.capacityMah) ?: "–", Sky, m, Icons.Filled.PieChart) }
+                val sc = vm.since.takeIf { vm.range == Range.LastCharge }
+                val title = if (vm.range == Range.LastCharge) "Since last charge" else "In this period"
+                data class T(val label: String, val value: String, val color: androidx.compose.ui.graphics.Color, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+                val stats = buildList {
+                    add(T("Drop per hour", dropPerHour?.let { String.format(Locale.US, "%.1f%%", it) } ?: "–", Orange, Icons.AutoMirrored.Filled.TrendingDown))
+                    add(T("Screen on", durationText(onScreenMs), Violet, Icons.Filled.PhoneAndroid))
+                    if (sc != null) {
+                        add(T("Battery used", "−${sc.usedPct}%", Orange, Icons.Filled.BatteryStd))
+                        add(T("Deep sleep", sc.deepSleepMs?.let { durationText(it) } ?: "–", Sky, Icons.Filled.Bedtime))
+                        if (sc.maxBat != null || sc.maxCpu != null) {
+                            add(T("Max battery", sc.maxBat?.let { "${fmt1(it)}°" } ?: "–", tempColor(sc.maxBat ?: 0f, vm.prefs.hotC), Icons.Filled.Thermostat))
+                            add(T("Max CPU", sc.maxCpu?.let { "${it.toInt()}°" } ?: "–", Red, Icons.Filled.Memory))
                         }
                     }
+                    if (totalMah >= 1) {
+                        add(T("Used by apps", "${totalMah.toInt()} mAh", Green, Icons.Filled.Apps))
+                        add(T("Of a full charge", pct(totalMah, vm.capacityMah) ?: "–", Sky, Icons.Filled.PieChart))
+                    }
+                }
+                Section(title, action = {
+                    androidx.compose.material3.IconButton(onClick = {
+                        val sub = if (vm.range == Range.LastCharge) vm.rangeFrom?.let { "Since " + sinceText(it) } else vm.range.label
+                        runCatching {
+                            ShareImage.share(ctx, ShareImage.render(title, sub, stats.map { ShareStat(it.label, it.value, it.color.toArgb()) }))
+                        }.onFailure { com.polemarxos.phonevitals.data.DebugLog.e("Usage", "share stats failed", it) }
+                    }) { androidx.compose.material3.Icon(Icons.Filled.Share, "Share as image", tint = MaterialTheme.colorScheme.primary) }
+                }) {
+                    val tiles = stats.map { t -> @Composable { m: Modifier -> StatTile(t.label, t.value, t.color, m, t.icon) } }
                     tiles.chunked(2).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { it(Modifier.weight(1f)) }

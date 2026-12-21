@@ -1,5 +1,8 @@
 # Changes
 
+## 1.19.0
+- Battery usage: a **Share** button on the *Since last charge* card shares the stats as an image (title, period, phone model, every tile and the date), to any app from Android's share sheet.
+
 ## 1.18.1
 - Battery usage: **Screen on** now counts all the time the screen was on off the charger, lock screen included, the same way as the widget and the overlay (it added up only the time an app was known to be on screen, so it was lower than the widget). The apps' own total is still in the note under it.
 
