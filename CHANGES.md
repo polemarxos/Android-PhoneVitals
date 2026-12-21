@@ -1,5 +1,8 @@
 # Changes
 
+## 1.18.1
+- Battery usage: **Screen on** now counts all the time the screen was on off the charger, lock screen included, the same way as the widget and the overlay (it added up only the time an app was known to be on screen, so it was lower than the widget). The apps' own total is still in the note under it.
+
 ## 1.18.0
 - **New look** across the app: rounded cards with a thin border and an icon by each title, calmer colours and clearer text sizes.
 - **Monitor:** a battery ring with % and charging state, with temperature, current, watts and voltage beside it; processor tiles (CPU, GPU, heat); all graphs in one **History** card where you pick the graph and the range.

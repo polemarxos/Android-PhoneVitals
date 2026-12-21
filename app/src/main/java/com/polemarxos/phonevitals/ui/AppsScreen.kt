@@ -69,7 +69,16 @@ fun AppsScreen(vm: AppViewModel) {
                 if (vm.range == Range.LastCharge) vm.rangeFrom?.let { Hint("Since " + sinceText(it)) }
                 Choice(null, AppSort.entries, sort, { it.label }) { sort = it }
                 val dropPerHour = remember(vm.samples) { Analysis.drainPerHour(vm.samples) }
-                val onScreenMs = list.sumOf { it.ms }
+                // Screen-on time counted the same way as the widget and overlay: every reading with the screen on and
+                // off the charger (lock screen included), not only the time an app was known to be on screen.
+                val appsMs = list.sumOf { it.ms }
+                val onScreenMs = remember(vm.samples, vm.since, vm.range) {
+                    vm.since?.takeIf { vm.range == Range.LastCharge }?.screenOnMs ?: run {
+                        val s = vm.samples
+                        val d = Analysis.durations(s, vm.samplesTo, vm.prefs.intervalMin * 60_000L)
+                        s.indices.sumOf { i -> if (s[i].screenOn && !s[i].plugged) d[i] else 0L }
+                    }
+                }
                 Section(if (vm.range == Range.LastCharge) "Since last charge" else "In this period") {
                     val sc = vm.since.takeIf { vm.range == Range.LastCharge }
                     val tiles = buildList<@Composable (Modifier) -> Unit> {
@@ -96,8 +105,9 @@ fun AppsScreen(vm: AppViewModel) {
                     }
                     Hint(buildString {
                         append("Drop per hour: how fast the battery % fell while off the charger, screen on and off. ")
-                        if (onScreenMs > 0 && totalMah >= 1 && vm.capacityMah != null)
-                            append("With the screen on it fell about ${String.format(Locale.US, "%.1f", totalMah * 100 / vm.capacityMah!! / (onScreenMs / 3_600_000.0))}% per hour. ")
+                        append("Screen on: all the time the screen was on off the charger, lock screen included (the same as the widget); apps below add up to ${durationText(appsMs)}. ")
+                        if (appsMs > 0 && totalMah >= 1 && vm.capacityMah != null)
+                            append("With the screen on it fell about ${String.format(Locale.US, "%.1f", totalMah * 100 / vm.capacityMah!! / (appsMs / 3_600_000.0))}% per hour. ")
                         append(vm.capacityMah?.let { "Of a full charge: the mAh as a share of your battery's capacity ($it mAh)." }
                             ?: "Of a full charge needs the battery's capacity: it is measured after a charge, or type it in Settings → Battery.")
                     })
